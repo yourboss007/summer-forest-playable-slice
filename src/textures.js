@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-function canvasTexture(draw, size = 128) {
+function canvasTexture(draw, size = 64) {
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
@@ -10,7 +10,10 @@ function canvasTexture(draw, size = 128) {
   texture.wrapS = THREE.RepeatWrapping;
   texture.wrapT = THREE.RepeatWrapping;
   texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 4;
+  texture.magFilter = THREE.NearestFilter;
+  texture.minFilter = THREE.NearestFilter;
+  texture.generateMipmaps = false;
+  texture.anisotropy = 1;
   texture.needsUpdate = true;
   return texture;
 }
@@ -25,7 +28,7 @@ function noise(ctx, size, alpha, count) {
 
 export function makeTextures() {
   const grass = canvasTexture((ctx, size) => {
-    ctx.fillStyle = '#4eae52';
+    ctx.fillStyle = '#5aaa4c';
     ctx.fillRect(0, 0, size, size);
     for (let i = 0; i < 140; i++) {
       ctx.fillStyle = i % 3 === 0 ? '#3d9446' : i % 3 === 1 ? '#67c46a' : '#5bb85c';
@@ -51,11 +54,11 @@ export function makeTextures() {
       ctx.stroke();
     }
     noise(ctx, size, 0.1, 260);
-  }, 256);
-  grass.repeat.set(14, 14);
+  }, 64);
+  grass.repeat.set(18, 18);
 
   const stone = canvasTexture((ctx, size) => {
-    ctx.fillStyle = '#c4b08e';
+    ctx.fillStyle = '#c9b08a';
     ctx.fillRect(0, 0, size, size);
     const rowH = 18;
     for (let y = 0; y < size; y += rowH) {
@@ -71,8 +74,8 @@ export function makeTextures() {
       }
     }
     noise(ctx, size, 0.08, 180);
-  }, 256);
-  stone.repeat.set(2, 2);
+  }, 64);
+  stone.repeat.set(3, 3);
 
   const path = canvasTexture((ctx, size) => {
     ctx.fillStyle = '#cbb58a';
@@ -84,7 +87,7 @@ export function makeTextures() {
       ctx.fill();
     }
     noise(ctx, size, 0.12, 180);
-  }, 256);
+  }, 64);
   path.repeat.set(3, 8);
 
   const water = canvasTexture((ctx, size) => {
@@ -111,7 +114,7 @@ export function makeTextures() {
       ctx.ellipse(Math.random() * size, Math.random() * size, 10, 3, 0.4, 0, Math.PI * 2);
       ctx.fill();
     }
-  }, 256);
+  }, 64);
   water.repeat.set(2, 8);
 
   const bark = canvasTexture((ctx, size) => {

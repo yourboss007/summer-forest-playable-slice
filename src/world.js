@@ -20,7 +20,7 @@ import {
   createRipto,
   createGulp,
 } from './models.js';
-import { makeSkyMaterial } from './ps1.js';
+import { makeSkyMaterial, applyPs1Material } from './ps1.js';
 import { makeTextures } from './textures.js';
 
 export const GEM_COLORS = {
@@ -117,14 +117,14 @@ export function createWorld(scene) {
   root.userData.textures = textures;
 
   const skyMat = makeSkyMaterial();
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(180, 20, 14), skyMat);
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(180, 16, 10), skyMat);
   scene.add(sky);
 
-  const hemi = new THREE.HemisphereLight(0xffe6c8, 0x5a8a48, 1.2);
-  const sun = new THREE.DirectionalLight(0xfff1d0, 1.35);
+  const hemi = new THREE.HemisphereLight(0xffe0b4, 0x6a9a4e, 1.38);
+  const sun = new THREE.DirectionalLight(0xffe4b0, 1.48);
   sun.position.set(18, 28, 12);
   scene.add(hemi, sun);
-  scene.fog = new THREE.Fog(0xf3c8b4, 55, 170);
+  scene.fog = new THREE.Fog(0xf0c4a8, 28, 108);
 
   addTerrain(root, textures);
   addStream(root, textures);
@@ -337,6 +337,16 @@ export function createWorld(scene) {
     + baskets.reduce((s, b) => s + GEM_COLORS[b.userData.loot].value, 0)
     + chests.reduce((s, c) => s + GEM_COLORS[c.userData.loot].value, 0);
 
+  scene.traverse((obj) => {
+    if (!obj.isMesh) return;
+    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+    mats.forEach((material) => {
+      if (material && material.isMeshLambertMaterial && !material.userData.shader) {
+        applyPs1Material(material, true);
+      }
+    });
+  });
+
   return {
     root,
     sky,
@@ -362,7 +372,7 @@ export function createWorld(scene) {
 }
 
 function addTerrain(root, textures) {
-  const geo = new THREE.PlaneGeometry(128, 120, 128, 120);
+  const geo = new THREE.PlaneGeometry(128, 120, 72, 68);
   geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
@@ -516,7 +526,7 @@ function addBattlements(root, textures, x, y, z, radius, count) {
 }
 
 function addCastle(root, textures) {
-  const keep = mesh(new THREE.CylinderGeometry(5.4, 6.1, 8.2, 16), 0xffffff, { map: textures.stone });
+  const keep = mesh(new THREE.CylinderGeometry(5.4, 6.1, 8.2, 10), 0xffffff, { map: textures.stone });
   keep.position.set(0, 6.3, -16.4);
   root.add(keep);
   const roof = mesh(new THREE.ConeGeometry(6.5, 2.8, 12), 0xffffff, { map: textures.roof });
@@ -780,6 +790,9 @@ function makeLabel(text, locked) {
   ctx.textAlign = 'center';
   ctx.fillText(locked ? `${text} ❄` : text, 128, 40);
   const tex = new THREE.CanvasTexture(canvas);
+  tex.magFilter = THREE.NearestFilter;
+  tex.minFilter = THREE.NearestFilter;
+  tex.generateMipmaps = false;
   const matSprite = new THREE.SpriteMaterial({ map: tex, transparent: true });
   const sprite = new THREE.Sprite(matSprite);
   sprite.scale.set(3.4, 0.85, 1);

@@ -51,6 +51,9 @@ function canvasMap(draw, size = 64) {
   texture.wrapS = THREE.RepeatWrapping;
   texture.wrapT = THREE.RepeatWrapping;
   texture.colorSpace = THREE.SRGBColorSpace;
+  texture.magFilter = THREE.NearestFilter;
+  texture.minFilter = THREE.NearestFilter;
+  texture.generateMipmaps = false;
   return texture;
 }
 
@@ -101,10 +104,10 @@ export function createSpyro() {
   const bellyHide = { map: BELLY_PLATES };
   const wingHide = { map: WING_MEMBRANE, side: THREE.DoubleSide };
 
-  const body = add(root, mesh(new THREE.SphereGeometry(0.3, 16, 12), PALETTE.spyro, hide), 0, 0.5, -0.04);
+  const body = add(root, mesh(new THREE.SphereGeometry(0.3, 10, 8), PALETTE.spyro, hide), 0, 0.5, -0.04);
   body.scale.set(0.82, 0.7, 1.55);
 
-  const chest = add(root, mesh(new THREE.SphereGeometry(0.23, 14, 10), PALETTE.spyro, hide), 0, 0.56, 0.3);
+  const chest = add(root, mesh(new THREE.SphereGeometry(0.23, 9, 7), PALETTE.spyro, hide), 0, 0.56, 0.3);
   chest.scale.set(0.95, 0.88, 1.08);
 
   const haunchL = add(root, mesh(new THREE.SphereGeometry(0.16, 10, 8), PALETTE.spyro, hide), -0.16, 0.42, -0.28);
@@ -112,7 +115,7 @@ export function createSpyro() {
   haunchL.scale.set(0.9, 0.85, 1.1);
   haunchR.scale.set(0.9, 0.85, 1.1);
 
-  const belly = add(root, mesh(new THREE.SphereGeometry(0.2, 12, 10), PALETTE.belly, bellyHide), 0, 0.4, 0.12);
+  const belly = add(root, mesh(new THREE.SphereGeometry(0.2, 8, 6), PALETTE.belly, bellyHide), 0, 0.4, 0.12);
   belly.scale.set(0.78, 0.52, 1.28);
   for (let i = 0; i < 4; i++) {
     const plate = add(root, mesh(new THREE.SphereGeometry(0.07, 8, 6), PALETTE.belly, bellyHide), 0, 0.38, 0.0 + i * 0.09);
@@ -130,7 +133,7 @@ export function createSpyro() {
   head.position.set(0, 1.1, 0.52);
   root.add(head);
 
-  const skull = add(head, mesh(new THREE.SphereGeometry(0.26, 16, 12), PALETTE.spyro, hide), 0, 0.06, -0.02);
+  const skull = add(head, mesh(new THREE.SphereGeometry(0.26, 10, 8), PALETTE.spyro, hide), 0, 0.06, -0.02);
   skull.scale.set(1.05, 0.96, 1.0);
 
   const cheekL = add(head, mesh(new THREE.SphereGeometry(0.11, 10, 8), PALETTE.spyro, hide), -0.18, -0.02, 0.08);
@@ -138,7 +141,7 @@ export function createSpyro() {
   cheekL.scale.set(0.8, 0.7, 0.9);
   cheekR.scale.set(0.8, 0.7, 0.9);
 
-  const snout = add(head, mesh(new THREE.SphereGeometry(0.16, 12, 8), PALETTE.belly, bellyHide), 0, -0.04, 0.34);
+  const snout = add(head, mesh(new THREE.SphereGeometry(0.16, 8, 6), PALETTE.belly, bellyHide), 0, -0.04, 0.34);
   snout.scale.set(0.78, 0.55, 1.7);
   add(head, mesh(new THREE.SphereGeometry(0.03, 6, 5), 0x3a2418), -0.05, 0.0, 0.54);
   add(head, mesh(new THREE.SphereGeometry(0.03, 6, 5), 0x3a2418), 0.05, 0.0, 0.54);
@@ -313,12 +316,12 @@ export function createZoe() {
 export function createDragonNpc(color = 0x6ad06a) {
   const root = new THREE.Group();
   const hide = {};
-  const body = add(root, mesh(new THREE.SphereGeometry(0.3, 12, 10), color, hide), 0, 0.5, -0.02);
+  const body = add(root, mesh(new THREE.SphereGeometry(0.3, 8, 6), color, hide), 0, 0.5, -0.02);
   body.scale.set(0.82, 0.72, 1.4);
   add(root, mesh(new THREE.SphereGeometry(0.18, 10, 8), 0xffe0a0), 0, 0.4, 0.12).scale.set(0.8, 0.55, 1.15);
   const neck = add(root, mesh(new THREE.CylinderGeometry(0.09, 0.13, 0.26, 7), color), 0, 0.76, 0.3);
   neck.rotation.x = 0.7;
-  const head = add(root, mesh(new THREE.SphereGeometry(0.24, 12, 10), color), 0, 1.02, 0.46);
+  const head = add(root, mesh(new THREE.SphereGeometry(0.24, 8, 6), color), 0, 1.02, 0.46);
   head.scale.set(1.08, 0.95, 1);
   const snout = add(root, mesh(new THREE.SphereGeometry(0.12, 8, 6), 0xffe0a0), 0, 0.94, 0.68);
   snout.scale.set(0.7, 0.52, 1.3);
@@ -359,16 +362,16 @@ export function createGulp(textures) {
   const hide = textures?.gulpHide ? { map: textures.gulpHide } : {};
   const bellyHide = textures?.hide ? { map: textures.hide } : {};
 
-  const body = add(root, mesh(new THREE.SphereGeometry(0.86, 14, 12), 0x6d9a3c, hide), 0, 1.05, -0.15);
+  const body = add(root, mesh(new THREE.SphereGeometry(0.86, 9, 7), 0x6d9a3c, hide), 0, 1.05, -0.15);
   body.scale.set(1.05, 0.92, 1.45);
-  const belly = add(root, mesh(new THREE.SphereGeometry(0.58, 12, 10), 0xd8c878, bellyHide), 0, 0.82, 0.22);
+  const belly = add(root, mesh(new THREE.SphereGeometry(0.58, 8, 6), 0xd8c878, bellyHide), 0, 0.82, 0.22);
   belly.scale.set(0.95, 0.75, 1.05);
 
   const neck = add(root, mesh(new THREE.CylinderGeometry(0.26, 0.36, 0.5, 8), 0x6d9a3c, hide), 0, 1.78, 0.62);
   neck.rotation.x = 0.55;
-  const head = add(root, mesh(new THREE.SphereGeometry(0.48, 14, 12), 0x7eaa46, hide), 0, 2.22, 1.05);
+  const head = add(root, mesh(new THREE.SphereGeometry(0.48, 9, 7), 0x7eaa46, hide), 0, 2.22, 1.05);
   head.scale.set(1.1, 0.95, 1.12);
-  const snout = add(root, mesh(new THREE.SphereGeometry(0.32, 12, 8), 0x8fb852, hide), 0, 2.02, 1.48);
+  const snout = add(root, mesh(new THREE.SphereGeometry(0.32, 8, 6), 0x8fb852, hide), 0, 2.02, 1.48);
   snout.scale.set(1.15, 0.72, 1.2);
   add(root, mesh(new THREE.SphereGeometry(0.05, 6, 5), 0x3a4a20), -0.1, 2.0, 1.72);
   add(root, mesh(new THREE.SphereGeometry(0.05, 6, 5), 0x3a4a20), 0.1, 2.0, 1.72);
@@ -423,11 +426,11 @@ export function createRipto(textures) {
   const hide = textures?.hide ? { map: textures.hide } : {};
   const capeMap = textures?.cape ? { map: textures.cape, side: THREE.DoubleSide } : { side: THREE.DoubleSide };
 
-  const body = add(root, mesh(new THREE.SphereGeometry(0.3, 12, 10), 0xe08a32, hide), 0, 0.46, 0);
+  const body = add(root, mesh(new THREE.SphereGeometry(0.3, 8, 6), 0xe08a32, hide), 0, 0.46, 0);
   body.scale.set(1.18, 0.92, 0.95);
   add(root, mesh(new THREE.SphereGeometry(0.22, 10, 8), 0xf0c070), 0, 0.38, 0.16).scale.set(0.95, 0.68, 0.72);
 
-  const head = add(root, mesh(new THREE.SphereGeometry(0.3, 12, 10), 0xe89840, hide), 0, 0.9, 0.08);
+  const head = add(root, mesh(new THREE.SphereGeometry(0.3, 8, 6), 0xe89840, hide), 0, 0.9, 0.08);
   head.scale.set(1.22, 0.98, 1.02);
   const snout = add(root, mesh(new THREE.SphereGeometry(0.17, 10, 8), 0xf0c070), 0, 0.8, 0.3);
   snout.scale.set(1.2, 0.68, 0.95);
@@ -449,7 +452,7 @@ export function createRipto(textures) {
   add(root, mesh(new THREE.ConeGeometry(0.05, 0.16, 5), 0xe8c060), -0.08, 1.18, -0.02).rotation.x = -0.4;
   add(root, mesh(new THREE.ConeGeometry(0.05, 0.16, 5), 0xe8c060), 0.08, 1.18, -0.02).rotation.x = -0.4;
 
-  const cape = mesh(new THREE.SphereGeometry(0.46, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.82), 0x6a2f9a, capeMap);
+  const cape = mesh(new THREE.SphereGeometry(0.46, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.82), 0x6a2f9a, capeMap);
   cape.position.set(0, 0.52, -0.22);
   cape.scale.set(1.28, 1.45, 1.05);
   cape.rotation.x = 0.42;

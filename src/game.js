@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createRenderer, Ps1Pipeline, setMaterialJitter } from './ps1.js';
+import { createRenderer, Ps1Pipeline, setMaterialJitter, setSkyJitter, applyPs1Material } from './ps1.js';
 import { Input } from './input.js';
 import { GameAudio } from './audio.js';
 import { createSpyro, createSparx, applySkin, PALETTE } from './models.js';
@@ -19,7 +19,7 @@ export class Game {
     this.audio = new GameAudio();
     this.clock = new THREE.Clock();
     this.mode = 'title';
-    this.retro = false;
+    this.retro = true;
     this.legend = true;
     this.skins = { bigHead: false, flat: false, color: 'classic' };
     this.camYaw = 0;
@@ -51,6 +51,15 @@ export class Game {
     this.spyro = createSpyro();
     this.sparx = createSparx();
     this.scene.add(this.spyro, this.sparx);
+    this.scene.traverse((obj) => {
+      if (!obj.isMesh) return;
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      mats.forEach((material) => {
+        if (material && material.isMeshLambertMaterial && !material.userData.shader) {
+          applyPs1Material(material, true);
+        }
+      });
+    });
 
     this.player = {
       pos: new THREE.Vector3(-1.5, this.world.groundHeight(-1.5, 46), 46),
@@ -95,6 +104,7 @@ export class Game {
   start() {
     this.pipeline.setRetro(this.retro);
     setMaterialJitter(this.scene, this.retro);
+    setSkyJitter(this.world.skyMat, this.retro);
     this.renderer.domElement.addEventListener('click', () => this.audio.unlock());
     const loop = () => {
       requestAnimationFrame(loop);
@@ -283,6 +293,7 @@ export class Game {
     this.retro = !this.retro;
     this.pipeline.setRetro(this.retro);
     setMaterialJitter(this.scene, this.retro);
+    setSkyJitter(this.world.skyMat, this.retro);
     this.showToast(this.retro ? 'PS1 flavor on' : 'PS1 flavor off');
   }
 
@@ -720,7 +731,11 @@ export class Game {
     if (!this.previewRing) {
       this.previewRing = new THREE.Mesh(
         new THREE.TorusGeometry(1.1, 0.12, 8, 16),
-        new THREE.MeshLambertMaterial({ color: 0xffe08a, emissive: 0xaa8020 })
+        (() => {
+          const material = new THREE.MeshLambertMaterial({ color: 0xffe08a, emissive: 0xaa8020 });
+          applyPs1Material(material, this.retro);
+          return material;
+        })()
       );
       this.previewRing.rotation.x = Math.PI / 2;
       this.scene.add(this.previewRing);
@@ -851,7 +866,11 @@ export class Game {
     for (let i = 0; i < 5; i++) {
       const fire = new THREE.Mesh(
         new THREE.SphereGeometry(0.12 + Math.random() * 0.1, 5, 4),
-        new THREE.MeshLambertMaterial({ color: i % 2 ? 0xffcc55 : 0xff6622, emissive: 0xff4400 })
+        (() => {
+          const material = new THREE.MeshLambertMaterial({ color: i % 2 ? 0xffcc55 : 0xff6622, emissive: 0xff4400 });
+          applyPs1Material(material, this.retro);
+          return material;
+        })()
       );
       fire.position.set(
         p.pos.x + Math.sin(p.yaw) * (0.8 + i * 0.28) + (Math.random() - 0.5) * 0.3,
@@ -897,7 +916,11 @@ export class Game {
       for (let i = 0; i < count; i++) {
         const gem = new THREE.Mesh(
           new THREE.OctahedronGeometry(0.16, 0),
-          new THREE.MeshLambertMaterial({ color: colors[i % colors.length], emissive: colors[i % colors.length] })
+          (() => {
+            const material = new THREE.MeshLambertMaterial({ color: colors[i % colors.length], emissive: colors[i % colors.length] });
+            applyPs1Material(material, this.retro);
+            return material;
+          })()
         );
         gem.position.copy(this.spyro.position);
         gem.userData.vel = new THREE.Vector3((Math.random() - 0.5) * 8, 2 + Math.random() * 4, (Math.random() - 0.5) * 8);

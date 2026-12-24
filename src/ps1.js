@@ -34,7 +34,7 @@ export function createRenderer(canvas) {
 export function applyPs1Material(material, enabled) {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uJitter = { value: enabled ? 1 : 0 };
-    shader.uniforms.uSnap = { value: 96.0 };
+    shader.uniforms.uSnap = { value: 64.0 };
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
@@ -105,9 +105,9 @@ export class Ps1Pipeline {
         void main() {
           vec3 color = texture2D(tDiffuse, vUv).rgb;
           if (uDither > 0.5) {
-            float d = bayer4(vUv * uResolution) - 0.5;
-            color += d * 0.045;
-            color = floor(color * 24.0 + 0.5) / 24.0;
+            float d = bayer4(floor(vUv * uResolution)) - 0.5;
+            color += d * (1.0 / 32.0);
+            color = floor(color * 31.0 + d * 0.5 + 0.5) / 31.0;
           }
           gl_FragColor = vec4(color, 1.0);
         }
@@ -150,31 +150,55 @@ export class Ps1Pipeline {
 }
 
 export function makeSkyMaterial() {
-  return new THREE.ShaderMaterial({
+  const material = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
+    fog: false,
     uniforms: {
       uWarm: { value: 1 },
+      uJitter: { value: 1 },
+      uSnap: { value: 64.0 },
     },
     vertexShader: `
+      uniform float uJitter;
+      uniform float uSnap;
       varying vec3 vPos;
       void main() {
         vPos = position;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        vec4 clip = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        if (uJitter > 0.5) {
+          vec4 snapped = clip;
+          snapped.xyz /= snapped.w;
+          snapped.xy = floor(snapped.xy * uSnap) / uSnap;
+          snapped.xyz *= snapped.w;
+          clip = snapped;
+        }
+        gl_Position = clip;
       }
     `,
     fragmentShader: `
       uniform float uWarm;
+      uniform float uJitter;
       varying vec3 vPos;
       void main() {
         float h = normalize(vPos).y;
-        vec3 peach = mix(vec3(0.78, 0.86, 0.96), vec3(1.00, 0.70, 0.52), uWarm);
-        vec3 pink  = mix(vec3(0.70, 0.80, 0.94), vec3(0.98, 0.62, 0.72), uWarm);
-        vec3 blue  = mix(vec3(0.58, 0.74, 0.92), vec3(0.38, 0.70, 0.98), uWarm);
+        vec3 peach = mix(vec3(0.78, 0.86, 0.96), vec3(1.00, 0.72, 0.54), uWarm);
+        vec3 pink  = mix(vec3(0.70, 0.80, 0.94), vec3(0.98, 0.64, 0.70), uWarm);
+        vec3 blue  = mix(vec3(0.58, 0.74, 0.92), vec3(0.42, 0.68, 0.94), uWarm);
         vec3 col = mix(peach, pink, smoothstep(-0.12, 0.18, h));
         col = mix(col, blue, smoothstep(0.12, 0.72, h));
+        if (uJitter > 0.5) {
+          col = floor(col * 31.0 + 0.5) / 31.0;
+        }
         gl_FragColor = vec4(col, 1.0);
       }
     `,
   });
+  material.userData.shader = { uniforms: material.uniforms };
+  return material;
+}
+
+export function setSkyJitter(skyMat, enabled) {
+  if (!skyMat || !skyMat.uniforms) return;
+  skyMat.uniforms.uJitter.value = enabled ? 1 : 0;
 }
