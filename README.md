@@ -13,6 +13,15 @@ npm run dev
 
 Open the local URL, click **Start Adventure**, and plug in an Xbox controller if you have one.
 
+## Play without npm (Windows tablet / double-click)
+
+```bash
+npm install
+npm run build:standalone
+```
+
+This writes `summer-forest-slice-1.html`, a single self-contained file with Three.js, game code, and CSS inlined. Double-click it in Chrome or Edge. No server, terminal, or extra files are required.
+
 ## Controls
 
 ### Xbox controller

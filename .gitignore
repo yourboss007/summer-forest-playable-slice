@@ -1,5 +1,7 @@
 node_modules
 dist
+dist-standalone
+summer-forest-slice-1.html
 .DS_Store
 *.log
 .vite
