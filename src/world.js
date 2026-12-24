@@ -17,8 +17,11 @@ import {
   createZoe,
   createButterfly,
   createDragonNpc,
+  createRipto,
+  createGulp,
 } from './models.js';
 import { makeSkyMaterial } from './ps1.js';
+import { makeTextures } from './textures.js';
 
 export const GEM_COLORS = {
   red: { color: 0xff3b4a, value: 1 },
@@ -70,6 +73,8 @@ function inBounds(x, z) {
 export function createWorld(scene) {
   const root = new THREE.Group();
   scene.add(root);
+  const textures = makeTextures();
+  root.userData.textures = textures;
 
   const skyMat = makeSkyMaterial();
   const sky = new THREE.Mesh(new THREE.SphereGeometry(180, 20, 14), skyMat);
@@ -81,14 +86,16 @@ export function createWorld(scene) {
   scene.add(hemi, sun);
   scene.fog = new THREE.Fog(0xf3c8b4, 42, 120);
 
-  addTerrain(root);
-  addStream(root);
-  addStepsAndArch(root);
-  addCourtyard(root);
-  addCastle(root);
-  addGardens(root);
+  addTerrain(root, textures);
+  addStream(root, textures);
+  addStepsAndArch(root, textures);
+  addCourtyard(root, textures);
+  addCastle(root, textures);
+  addMoat(root, textures);
+  addGardens(root, textures);
   addFrost(root);
-  addDistant(root);
+  addDistant(root, textures);
+  addVillains(root);
   addPreviewChambers(root);
 
   const gems = [];
@@ -314,19 +321,19 @@ export function createWorld(scene) {
   };
 }
 
-function addTerrain(root) {
-  const grass = mesh(new THREE.CircleGeometry(64, 28), PALETTE.grass);
+function addTerrain(root, textures) {
+  const grass = mesh(new THREE.CircleGeometry(64, 36), 0xffffff, { map: textures.grass });
   grass.rotation.x = -Math.PI / 2;
   root.add(grass);
-  const inner = mesh(new THREE.CircleGeometry(22, 20), 0x4dcc66);
+  const inner = mesh(new THREE.CircleGeometry(22, 24), 0xd8ffd0, { map: textures.grass });
   inner.rotation.x = -Math.PI / 2;
   inner.position.y = 0.02;
   root.add(inner);
 
-  const court = mesh(new THREE.CylinderGeometry(13.5, 14.2, 2.25, 20), 0xb9a888);
+  const court = mesh(new THREE.CylinderGeometry(13.5, 14.2, 2.25, 24), 0xffffff, { map: textures.stone });
   court.position.set(0, 1.12, 0.4);
   root.add(court);
-  const courtTop = mesh(new THREE.CircleGeometry(13.4, 20), 0xd8c7a6);
+  const courtTop = mesh(new THREE.CircleGeometry(13.4, 24), 0xffffff, { map: textures.path });
   courtTop.rotation.x = -Math.PI / 2;
   courtTop.position.set(0, 2.26, 0.4);
   root.add(courtTop);
@@ -339,10 +346,11 @@ function addTerrain(root) {
   }
 }
 
-function addStream(root) {
-  const water = mesh(new THREE.PlaneGeometry(3.2, 34, 8, 16), PALETTE.water, {
+function addStream(root, textures) {
+  const water = mesh(new THREE.PlaneGeometry(3.6, 36, 8, 16), 0xffffff, {
+    map: textures.water,
     transparent: true,
-    opacity: 0.82,
+    opacity: 0.88,
   });
   water.rotation.x = -Math.PI / 2;
   water.position.set(0, 0.06, 38);
@@ -358,33 +366,34 @@ function addStream(root) {
   }
 }
 
-function addStepsAndArch(root) {
+function addStepsAndArch(root, textures) {
   for (let i = 0; i < 8; i++) {
-    const step = mesh(new THREE.BoxGeometry(8.5 - i * 0.15, 0.28, 1.35), i % 2 ? PALETTE.stone : PALETTE.stoneDark);
+    const step = mesh(new THREE.BoxGeometry(8.5 - i * 0.15, 0.28, 1.35), 0xffffff, { map: textures.stone });
     const z = 23.2 - i * 1.25;
     const y = 0.14 + i * 0.28;
     step.position.set(0, y, z);
     root.add(step);
   }
 
-  const left = mesh(new THREE.CylinderGeometry(0.7, 0.85, 4.6, 8), PALETTE.stone);
-  const right = mesh(new THREE.CylinderGeometry(0.7, 0.85, 4.6, 8), PALETTE.stone);
+  const left = mesh(new THREE.CylinderGeometry(0.7, 0.85, 4.6, 10), 0xffffff, { map: textures.stone });
+  const right = mesh(new THREE.CylinderGeometry(0.7, 0.85, 4.6, 10), 0xffffff, { map: textures.stone });
   left.position.set(-4.2, 4.5, 13.1);
   right.position.set(4.2, 4.5, 13.1);
   root.add(left, right);
-  const top = mesh(new THREE.TorusGeometry(4.2, 0.55, 6, 12, Math.PI), PALETTE.stoneDark);
+  const top = mesh(new THREE.TorusGeometry(4.2, 0.55, 8, 16, Math.PI), 0xffffff, { map: textures.stone });
   top.position.set(0, 6.55, 13.1);
   top.rotation.z = Math.PI;
   root.add(top);
-  for (let i = 0; i < 10; i++) {
-    const ivy = mesh(new THREE.SphereGeometry(0.28, 6, 5), PALETTE.ivy);
-    ivy.position.set(-4.6 + (i % 5) * 2.2, 5.4 + Math.floor(i / 5) * 0.7, 13.7);
+  for (let i = 0; i < 16; i++) {
+    const ivy = mesh(new THREE.SphereGeometry(0.26, 7, 5), 0xffffff, { map: textures.leaf });
+    ivy.scale.set(1.1, 0.7, 0.8);
+    ivy.position.set(-4.8 + (i % 8) * 1.35, 5.15 + Math.floor(i / 8) * 0.85, 13.75);
     root.add(ivy);
   }
 }
 
-function addCourtyard(root) {
-  const vault = mesh(new THREE.CylinderGeometry(0.9, 1.1, 0.7, 8), 0xe8d090);
+function addCourtyard(root, textures) {
+  const vault = mesh(new THREE.CylinderGeometry(0.9, 1.1, 0.7, 10), 0xffffff, { map: textures.stone });
   vault.position.set(0, 2.6, -1.5);
   root.add(vault);
   const vaultGem = mesh(new THREE.OctahedronGeometry(0.38, 0), 0xffe08a, { emissive: 0xaa8020, emissiveIntensity: 0.4 });
@@ -392,7 +401,7 @@ function addCourtyard(root) {
   root.add(vaultGem);
   root.userData.vaultGem = vaultGem;
 
-  const fountain = mesh(new THREE.CylinderGeometry(1.6, 1.8, 0.4, 10), PALETTE.stone);
+  const fountain = mesh(new THREE.CylinderGeometry(1.6, 1.8, 0.4, 12), 0xffffff, { map: textures.stone });
   fountain.position.set(-8.5, 2.45, 1);
   root.add(fountain);
   const pool = mesh(new THREE.CircleGeometry(1.3, 10), PALETTE.water, { transparent: true, opacity: 0.8 });
@@ -401,24 +410,24 @@ function addCourtyard(root) {
   root.add(pool);
 
   [[-10, 8], [10, 8], [-11, -6], [11, -6]].forEach(([x, z]) => {
-    const pillar = mesh(new THREE.CylinderGeometry(0.4, 0.48, 2.6, 7), PALETTE.stone);
+    const pillar = mesh(new THREE.CylinderGeometry(0.4, 0.48, 2.6, 8), 0xffffff, { map: textures.stone });
     pillar.position.set(x, 3.55, z);
     root.add(pillar);
   });
 }
 
-function addCastle(root) {
-  const keep = mesh(new THREE.CylinderGeometry(5.4, 6.1, 8.2, 10), PALETTE.stone);
+function addCastle(root, textures) {
+  const keep = mesh(new THREE.CylinderGeometry(5.4, 6.1, 8.2, 14), 0xffffff, { map: textures.stone });
   keep.position.set(0, 6.3, -16.4);
   root.add(keep);
-  const roof = mesh(new THREE.ConeGeometry(6.8, 3.6, 8), 0xc45a78);
+  const roof = mesh(new THREE.ConeGeometry(6.8, 3.6, 10), 0xffffff, { map: textures.roof });
   roof.position.set(0, 12.1, -16.4);
   root.add(roof);
   [[-5.6, -14.2], [5.6, -14.2]].forEach(([x, z]) => {
-    const turret = mesh(new THREE.CylinderGeometry(1.3, 1.5, 7.2, 8), PALETTE.stoneDark);
+    const turret = mesh(new THREE.CylinderGeometry(1.3, 1.5, 7.2, 10), 0xffffff, { map: textures.stone });
     turret.position.set(x, 5.8, z);
     root.add(turret);
-    const cap = mesh(new THREE.ConeGeometry(1.7, 1.6, 7), 0xc45a78);
+    const cap = mesh(new THREE.ConeGeometry(1.7, 1.6, 8), 0xffffff, { map: textures.roof });
     cap.position.set(x, 10.1, z);
     root.add(cap);
   });
@@ -427,35 +436,35 @@ function addCastle(root) {
   root.add(door);
 
   for (let i = 0; i < 6; i++) {
-    const step = mesh(new THREE.BoxGeometry(5.2, 0.3, 1.1), PALETTE.stoneDark);
+    const step = mesh(new THREE.BoxGeometry(5.2, 0.3, 1.1), 0xffffff, { map: textures.stone });
     step.position.set(0, 2.4 + i * 0.4, -12.4 - i * 1.15);
     root.add(step);
   }
 
   // Outer walls and towers.
-  const wallN = mesh(new THREE.BoxGeometry(48, 3.2, 1.4), PALETTE.stoneDark);
+  const wallN = mesh(new THREE.BoxGeometry(48, 3.2, 1.4), 0xffffff, { map: textures.stone });
   wallN.position.set(0, 1.6, -30);
   root.add(wallN);
   [[-28, -8], [28, -8], [-26, 18], [26, 18]].forEach(([x, z]) => {
-    const tower = mesh(new THREE.CylinderGeometry(2.1, 2.4, 6.5, 8), PALETTE.stone);
+    const tower = mesh(new THREE.CylinderGeometry(2.1, 2.4, 6.5, 10), 0xffffff, { map: textures.stone });
     tower.position.set(x, 3.25, z);
     root.add(tower);
-    const cap = mesh(new THREE.ConeGeometry(2.6, 1.8, 7), 0x8a4a6a);
+    const cap = mesh(new THREE.ConeGeometry(2.6, 1.8, 8), 0xffffff, { map: textures.roof });
     cap.position.set(x, 7.3, z);
     root.add(cap);
   });
 
   // Ivy tower climb.
-  const ivyTower = mesh(new THREE.CylinderGeometry(1.5, 1.8, 7.2, 8), PALETTE.stone);
+  const ivyTower = mesh(new THREE.CylinderGeometry(1.5, 1.8, 7.2, 10), 0xffffff, { map: textures.stone });
   ivyTower.position.set(26, 3.6, -6);
   root.add(ivyTower);
   [[26, 2.1, -4.4], [27.4, 4.2, -6], [26, 6.4, -6]].forEach(([x, y, z], i) => {
-    const ledge = mesh(new THREE.CylinderGeometry(1.3 - i * 0.1, 1.3 - i * 0.1, 0.28, 8), PALETTE.stoneDark);
+    const ledge = mesh(new THREE.CylinderGeometry(1.3 - i * 0.1, 1.3 - i * 0.1, 0.28, 8), 0xffffff, { map: textures.stone });
     ledge.position.set(x, y, z);
     root.add(ledge);
   });
   for (let i = 0; i < 12; i++) {
-    const ivy = mesh(new THREE.SphereGeometry(0.26, 6, 5), PALETTE.ivy);
+    const ivy = mesh(new THREE.SphereGeometry(0.26, 6, 5), 0xffffff, { map: textures.leaf });
     ivy.position.set(24.6 + (i % 3) * 0.5, 1.2 + i * 0.5, -4.6);
     root.add(ivy);
   }
@@ -480,13 +489,52 @@ function addCastle(root) {
   root.userData.whirl = whirl;
 }
 
-function addGardens(root) {
+function addMoat(root, textures) {
+  const moat = mesh(new THREE.RingGeometry(18.5, 24.5, 36), 0xffffff, {
+    map: textures.water,
+    transparent: true,
+    opacity: 0.86,
+    side: THREE.DoubleSide,
+  });
+  moat.rotation.x = -Math.PI / 2;
+  moat.position.set(0, 0.05, -8);
+  root.add(moat);
+
+  const fall = mesh(new THREE.PlaneGeometry(2.2, 4.4, 1, 6), 0xffffff, {
+    map: textures.water,
+    transparent: true,
+    opacity: 0.8,
+    side: THREE.DoubleSide,
+  });
+  fall.position.set(0, 2.3, -22.2);
+  root.add(fall);
+  root.userData.waterfall = fall;
+}
+
+function addVillains(root) {
+  const gulp = createGulp();
+  gulp.position.set(-3.4, 4.65, -27.4);
+  gulp.rotation.y = 0.35;
+  gulp.scale.setScalar(0.92);
+  root.add(gulp);
+
+  const ripto = createRipto();
+  ripto.position.set(-3.15, 6.55, -27.15);
+  ripto.rotation.y = 0.2;
+  ripto.scale.setScalar(1.05);
+  root.add(ripto);
+
+  root.userData.gulp = gulp;
+  root.userData.ripto = ripto;
+}
+
+function addGardens(root, textures) {
   const spots = [
     [-12, 28], [12, 30], [-22, 12], [22, 14], [-14, -2], [15, 0], [-8, 20], [9, 22],
     [-30, 4], [30, 2], [-18, 32], [16, 34], [-6, -22], [7, -22],
   ];
   spots.forEach(([x, z], i) => {
-    const tree = createTree();
+    const tree = createTree(textures);
     tree.position.set(x, groundHeight(x, z), z);
     tree.scale.setScalar(0.9 + (i % 3) * 0.12);
     root.add(tree);
@@ -521,21 +569,27 @@ function addFrost(root) {
   root.userData.frostMeshes = frostMeshes;
 }
 
-function addDistant(root) {
+function addDistant(root, textures) {
   for (let i = 0; i < 10; i++) {
     const a = (i / 10) * Math.PI * 2;
-    const hill = mesh(new THREE.SphereGeometry(10 + (i % 3) * 3, 7, 5), i % 2 ? 0x7aa0c8 : 0x8ab0a0);
+    const hill = mesh(new THREE.SphereGeometry(10 + (i % 3) * 3, 8, 6), i % 2 ? 0x7aa0c8 : 0x8ab0a0);
     hill.position.set(Math.cos(a) * 90, -2, Math.sin(a) * 90);
     hill.scale.y = 0.35;
     root.add(hill);
   }
   [[-40, -70], [36, -74], [0, -82], [-58, 20], [60, 16]].forEach(([x, z], i) => {
-    const spire = mesh(new THREE.ConeGeometry(2.2, 10 + i, 5), 0xb8a0c8);
-    spire.position.set(x, 4, z);
-    root.add(spire);
-    const base = mesh(new THREE.CylinderGeometry(2.4, 3, 4, 6), 0xa090b8);
-    base.position.set(x, 1, z);
-    root.add(base);
+    const rock = mesh(new THREE.SphereGeometry(3.4 + (i % 2), 8, 6), 0xffffff, { map: textures.stone });
+    rock.position.set(x, 5.2, z);
+    rock.scale.set(1.3, 0.55, 1.15);
+    root.add(rock);
+    const grass = mesh(new THREE.SphereGeometry(2.8, 8, 6), 0xffffff, { map: textures.grass });
+    grass.position.set(x, 6.3, z);
+    grass.scale.set(1.15, 0.28, 1);
+    root.add(grass);
+    const tip = mesh(new THREE.ConeGeometry(1.1, 2.4, 6), 0xffffff, { map: textures.stone });
+    tip.position.set(x, 3.2, z);
+    tip.rotation.x = Math.PI;
+    root.add(tip);
   });
   for (let i = 0; i < 6; i++) {
     const cloud = mesh(new THREE.SphereGeometry(3.5, 7, 5), 0xfff4ea, { transparent: true, opacity: 0.7 });

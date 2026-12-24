@@ -45,94 +45,131 @@ export function createSpyro() {
   const root = new THREE.Group();
   root.name = 'spyro';
 
-  const body = add(root, mesh(new THREE.SphereGeometry(0.42, 10, 8), PALETTE.spyro), 0, 0.62, 0);
-  body.scale.set(1.05, 0.9, 1.35);
+  const body = add(root, mesh(new THREE.SphereGeometry(0.34, 12, 10), PALETTE.spyro), 0, 0.58, -0.02);
+  body.scale.set(0.95, 0.82, 1.45);
 
-  const belly = add(root, mesh(new THREE.SphereGeometry(0.28, 8, 6), PALETTE.belly), 0, 0.5, 0.12);
-  belly.scale.set(0.9, 0.75, 1.05);
+  const chest = add(root, mesh(new THREE.SphereGeometry(0.26, 10, 8), PALETTE.spyro), 0, 0.62, 0.28);
+  chest.scale.set(0.9, 0.85, 1);
 
-  const neck = add(root, mesh(new THREE.SphereGeometry(0.18, 8, 6), PALETTE.spyro), 0, 0.86, 0.28);
+  const belly = add(root, mesh(new THREE.SphereGeometry(0.24, 10, 8), PALETTE.belly), 0, 0.46, 0.16);
+  belly.scale.set(0.78, 0.62, 1.15);
+
+  const neck = add(root, mesh(new THREE.CylinderGeometry(0.11, 0.16, 0.28, 8), PALETTE.spyro), 0, 0.86, 0.34);
+  neck.rotation.x = 0.7;
 
   const head = new THREE.Group();
-  head.position.set(0, 1.02, 0.42);
+  head.position.set(0, 1.08, 0.52);
   root.add(head);
-  const skull = add(head, mesh(new THREE.SphereGeometry(0.28, 10, 8), PALETTE.spyro));
-  skull.scale.set(1.05, 0.95, 1.1);
-  const snout = add(head, mesh(new THREE.SphereGeometry(0.16, 8, 6), PALETTE.belly), 0, -0.06, 0.26);
-  snout.scale.set(0.9, 0.7, 1.2);
-  const jaw = add(head, mesh(new THREE.SphereGeometry(0.12, 8, 6), PALETTE.belly), 0, -0.16, 0.18);
+
+  const skull = add(head, mesh(new THREE.SphereGeometry(0.26, 12, 10), PALETTE.spyro), 0, 0.02, 0);
+  skull.scale.set(1.05, 0.92, 1.05);
+
+  const snout = add(head, mesh(new THREE.SphereGeometry(0.15, 10, 8), PALETTE.belly), 0, -0.05, 0.28);
+  snout.scale.set(0.72, 0.55, 1.45);
+  add(head, mesh(new THREE.SphereGeometry(0.035, 6, 5), 0x3a2418), -0.05, -0.02, 0.46);
+  add(head, mesh(new THREE.SphereGeometry(0.035, 6, 5), 0x3a2418), 0.05, -0.02, 0.46);
+
+  const jaw = add(head, mesh(new THREE.SphereGeometry(0.11, 8, 6), PALETTE.belly), 0, -0.16, 0.22);
+  jaw.scale.set(0.85, 0.55, 1.25);
   jaw.name = 'jaw';
 
-  const eyeWhiteL = add(head, mesh(new THREE.SphereGeometry(0.07, 8, 6), 0xffffff), -0.11, 0.06, 0.2);
-  const eyeWhiteR = add(head, mesh(new THREE.SphereGeometry(0.07, 8, 6), 0xffffff), 0.11, 0.06, 0.2);
-  add(head, mesh(new THREE.SphereGeometry(0.035, 6, 5), 0x1a1430), -0.11, 0.06, 0.26);
-  add(head, mesh(new THREE.SphereGeometry(0.035, 6, 5), 0x1a1430), 0.11, 0.06, 0.26);
-  eyeWhiteL.scale.set(1, 1.15, 0.7);
-  eyeWhiteR.scale.set(1, 1.15, 0.7);
+  const eyeWhiteL = add(head, mesh(new THREE.SphereGeometry(0.075, 8, 6), 0xffffff), -0.12, 0.07, 0.18);
+  const eyeWhiteR = add(head, mesh(new THREE.SphereGeometry(0.075, 8, 6), 0xffffff), 0.12, 0.07, 0.18);
+  add(head, mesh(new THREE.SphereGeometry(0.038, 6, 5), 0x1a1430), -0.12, 0.07, 0.24);
+  add(head, mesh(new THREE.SphereGeometry(0.038, 6, 5), 0x1a1430), 0.12, 0.07, 0.24);
+  eyeWhiteL.scale.set(0.85, 1.2, 0.7);
+  eyeWhiteR.scale.set(0.85, 1.2, 0.7);
+  add(head, mesh(new THREE.SphereGeometry(0.03, 6, 5), PALETTE.spyroDark), -0.16, 0.14, 0.12).scale.set(1.4, 0.45, 0.7);
+  add(head, mesh(new THREE.SphereGeometry(0.03, 6, 5), PALETTE.spyroDark), 0.16, 0.14, 0.12).scale.set(1.4, 0.45, 0.7);
 
-  const hornL = add(head, mesh(new THREE.ConeGeometry(0.06, 0.34, 6), PALETTE.horn), -0.14, 0.26, -0.02);
-  const hornR = add(head, mesh(new THREE.ConeGeometry(0.06, 0.34, 6), PALETTE.horn), 0.14, 0.26, -0.02);
-  hornL.rotation.z = 0.45;
-  hornR.rotation.z = -0.45;
-  hornL.rotation.x = -0.4;
-  hornR.rotation.x = -0.4;
+  const hornL = makeHorn(1);
+  const hornR = makeHorn(-1);
+  head.add(hornL, hornR);
 
-  for (let i = 0; i < 3; i++) {
-    const crest = add(head, mesh(new THREE.ConeGeometry(0.05, 0.18, 5), PALETTE.horn), 0, 0.24 - i * 0.02, -0.08 - i * 0.08);
-    crest.rotation.x = -0.6;
+  for (let i = 0; i < 4; i++) {
+    const crest = add(head, mesh(new THREE.ConeGeometry(0.045, 0.16 + i * 0.02, 5), PALETTE.horn), 0, 0.2 - i * 0.01, -0.06 - i * 0.07);
+    crest.rotation.x = -0.85;
   }
 
   const wingL = makeWing(1);
   const wingR = makeWing(-1);
-  wingL.position.set(-0.22, 0.82, -0.02);
-  wingR.position.set(0.22, 0.82, -0.02);
-  wingL.scale.setScalar(1.35);
-  wingR.scale.setScalar(1.35);
+  wingL.position.set(-0.2, 0.78, -0.04);
+  wingR.position.set(0.2, 0.78, -0.04);
   root.add(wingL, wingR);
 
   const legs = [];
   const legPos = [
-    [-0.18, 0.28, 0.22],
-    [0.18, 0.28, 0.22],
-    [-0.2, 0.28, -0.28],
-    [0.2, 0.28, -0.28],
+    [-0.16, 0.3, 0.26],
+    [0.16, 0.3, 0.26],
+    [-0.18, 0.3, -0.32],
+    [0.18, 0.3, -0.32],
   ];
-  legPos.forEach((p) => {
+  legPos.forEach((p, i) => {
     const leg = new THREE.Group();
     leg.position.set(...p);
-    add(leg, mesh(new THREE.CapsuleGeometry(0.07, 0.22, 3, 6), PALETTE.spyroDark), 0, -0.12, 0);
-    add(leg, mesh(new THREE.SphereGeometry(0.08, 6, 5), PALETTE.belly), 0, -0.28, 0.03);
+    const thigh = add(leg, mesh(new THREE.CapsuleGeometry(0.065, 0.16, 3, 6), PALETTE.spyroDark), 0, -0.08, 0);
+    thigh.rotation.x = i < 2 ? 0.15 : -0.1;
+    add(leg, mesh(new THREE.CapsuleGeometry(0.05, 0.12, 3, 6), PALETTE.spyro), 0, -0.24, 0.02);
+    const foot = add(leg, mesh(new THREE.SphereGeometry(0.07, 7, 5), PALETTE.belly), 0, -0.34, 0.06);
+    foot.scale.set(1.1, 0.55, 1.35);
     root.add(leg);
     legs.push(leg);
   });
 
   const tail = new THREE.Group();
-  tail.position.set(0, 0.58, -0.55);
+  tail.position.set(0, 0.56, -0.62);
   root.add(tail);
   const tailSegs = [];
-  for (let i = 0; i < 5; i++) {
-    const seg = add(tail, mesh(new THREE.SphereGeometry(0.12 - i * 0.015, 7, 6), i === 4 ? PALETTE.horn : PALETTE.spyro), 0, 0.02 * i, -0.16 * i);
+  for (let i = 0; i < 6; i++) {
+    const radius = 0.11 - i * 0.012;
+    const seg = add(
+      tail,
+      mesh(new THREE.SphereGeometry(radius, 8, 6), PALETTE.spyro),
+      0,
+      0.03 * i,
+      -0.15 * i
+    );
+    seg.scale.set(1, 0.85, 1.15);
     tailSegs.push(seg);
   }
+  const spade = add(tail, mesh(new THREE.ConeGeometry(0.09, 0.22, 4), PALETTE.horn), 0, 0.16, -0.92);
+  spade.rotation.x = Math.PI / 2;
+  spade.scale.set(1.3, 1, 0.45);
+  tailSegs.push(spade);
 
-  root.scale.setScalar(1.12);
+  root.scale.setScalar(1.18);
   root.userData = { body, belly, head, jaw, wingL, wingR, legs, tail, tailSegs, hornL, hornR };
   return root;
+}
+
+function makeHorn(side) {
+  const horn = new THREE.Group();
+  horn.position.set(side * 0.12, 0.2, -0.02);
+  const base = add(horn, mesh(new THREE.ConeGeometry(0.055, 0.22, 6), PALETTE.horn), 0, 0.08, -0.02);
+  base.rotation.x = -0.9;
+  base.rotation.z = side * 0.35;
+  const tip = add(horn, mesh(new THREE.ConeGeometry(0.035, 0.2, 6), PALETTE.horn), side * 0.04, 0.16, -0.16);
+  tip.rotation.x = -1.35;
+  tip.rotation.z = side * 0.2;
+  return horn;
 }
 
 function makeWing(side) {
   const g = new THREE.Group();
   const shape = new THREE.Shape();
-  shape.moveTo(0, 0);
-  shape.quadraticCurveTo(side * 0.55, 0.18, side * 0.95, -0.05);
-  shape.quadraticCurveTo(side * 0.7, -0.28, side * 0.2, -0.22);
-  shape.quadraticCurveTo(side * 0.05, -0.1, 0, 0);
-  const geo = new THREE.ShapeGeometry(shape, 6);
-  const wing = mesh(geo, PALETTE.wing, { side: THREE.DoubleSide });
-  wing.rotation.y = side * 0.2;
-  g.add(wing);
-  const bone = add(g, mesh(new THREE.CapsuleGeometry(0.03, 0.7, 2, 5), PALETTE.horn), side * 0.35, 0.02, 0);
-  bone.rotation.z = side * 1.2;
+  shape.moveTo(0, 0.02);
+  shape.quadraticCurveTo(side * 0.35, 0.28, side * 0.72, 0.16);
+  shape.quadraticCurveTo(side * 1.05, 0.02, side * 1.15, -0.18);
+  shape.quadraticCurveTo(side * 0.82, -0.08, side * 0.7, -0.28);
+  shape.quadraticCurveTo(side * 0.48, -0.12, side * 0.34, -0.32);
+  shape.quadraticCurveTo(side * 0.16, -0.14, 0, -0.06);
+  const membrane = mesh(new THREE.ShapeGeometry(shape, 8), PALETTE.wing, { side: THREE.DoubleSide });
+  membrane.rotation.y = side * 0.15;
+  g.add(membrane);
+  const bone = add(g, mesh(new THREE.CapsuleGeometry(0.025, 0.85, 2, 5), PALETTE.horn), side * 0.42, 0.04, 0);
+  bone.rotation.z = side * 1.15;
+  const finger = add(g, mesh(new THREE.CapsuleGeometry(0.018, 0.42, 2, 5), PALETTE.horn), side * 0.55, -0.08, 0);
+  finger.rotation.z = side * 0.55;
   return g;
 }
 
@@ -166,13 +203,106 @@ export function createZoe() {
 
 export function createDragonNpc(color = 0x6ad06a) {
   const root = new THREE.Group();
-  const body = add(root, mesh(new THREE.SphereGeometry(0.38, 9, 7), color), 0, 0.55, 0);
-  body.scale.set(1, 0.9, 1.25);
-  add(root, mesh(new THREE.SphereGeometry(0.24, 8, 6), color), 0, 0.92, 0.28);
-  add(root, mesh(new THREE.ConeGeometry(0.05, 0.22, 5), PALETTE.horn), -0.1, 1.12, 0.22).rotation.z = 0.4;
-  add(root, mesh(new THREE.ConeGeometry(0.05, 0.22, 5), PALETTE.horn), 0.1, 1.12, 0.22).rotation.z = -0.4;
-  add(root, mesh(new THREE.SphereGeometry(0.05, 6, 5), 0xffffff), -0.08, 0.96, 0.46);
-  add(root, mesh(new THREE.SphereGeometry(0.05, 6, 5), 0xffffff), 0.08, 0.96, 0.46);
+  const body = add(root, mesh(new THREE.SphereGeometry(0.32, 10, 8), color), 0, 0.52, -0.02);
+  body.scale.set(0.95, 0.85, 1.4);
+  add(root, mesh(new THREE.SphereGeometry(0.2, 8, 6), 0xffe0a0), 0, 0.42, 0.12).scale.set(0.8, 0.6, 1.1);
+  const neck = add(root, mesh(new THREE.CylinderGeometry(0.1, 0.14, 0.24, 7), color), 0, 0.78, 0.28);
+  neck.rotation.x = 0.65;
+  add(root, mesh(new THREE.SphereGeometry(0.22, 10, 8), color), 0, 0.98, 0.4);
+  const snout = add(root, mesh(new THREE.SphereGeometry(0.12, 8, 6), 0xffe0a0), 0, 0.9, 0.6);
+  snout.scale.set(0.7, 0.55, 1.3);
+  add(root, mesh(new THREE.ConeGeometry(0.045, 0.28, 5), PALETTE.horn), -0.1, 1.18, 0.32).rotation.x = -0.8;
+  add(root, mesh(new THREE.ConeGeometry(0.045, 0.28, 5), PALETTE.horn), 0.1, 1.18, 0.32).rotation.x = -0.8;
+  add(root, mesh(new THREE.SphereGeometry(0.045, 6, 5), 0xffffff), -0.08, 1.02, 0.56);
+  add(root, mesh(new THREE.SphereGeometry(0.045, 6, 5), 0xffffff), 0.08, 1.02, 0.56);
+  const wingL = makeWing(1);
+  const wingR = makeWing(-1);
+  wingL.position.set(-0.18, 0.7, -0.02);
+  wingR.position.set(0.18, 0.7, -0.02);
+  wingL.scale.setScalar(0.7);
+  wingR.scale.setScalar(0.7);
+  root.add(wingL, wingR);
+  for (let i = 0; i < 4; i++) {
+    add(root, mesh(new THREE.SphereGeometry(0.08 - i * 0.012, 6, 5), color), 0, 0.5, -0.42 - i * 0.12);
+  }
+  return root;
+}
+
+export function createGulp() {
+  const root = new THREE.Group();
+  root.name = 'gulp';
+
+  const body = add(root, mesh(new THREE.SphereGeometry(0.85, 12, 10), 0x6f8f3a), 0, 1.05, 0);
+  body.scale.set(1.15, 0.95, 1.45);
+  const belly = add(root, mesh(new THREE.SphereGeometry(0.62, 10, 8), 0xd8c878), 0, 0.82, 0.28);
+  belly.scale.set(0.95, 0.75, 1.05);
+
+  const neck = add(root, mesh(new THREE.CylinderGeometry(0.28, 0.38, 0.55, 8), 0x6f8f3a), 0, 1.7, 0.55);
+  neck.rotation.x = 0.55;
+  const head = add(root, mesh(new THREE.SphereGeometry(0.48, 12, 10), 0x7ea044), 0, 2.05, 0.95);
+  head.scale.set(1.05, 0.9, 1.15);
+  const snout = add(root, mesh(new THREE.SphereGeometry(0.32, 10, 8), 0x8fb352), 0, 1.88, 1.38);
+  snout.scale.set(1.05, 0.7, 1.15);
+  const jaw = add(root, mesh(new THREE.SphereGeometry(0.26, 8, 6), 0xd8c878), 0, 1.68, 1.28);
+  jaw.scale.set(1, 0.55, 1.1);
+  add(root, mesh(new THREE.SphereGeometry(0.08, 8, 6), 0xffffff), -0.18, 2.18, 1.22);
+  add(root, mesh(new THREE.SphereGeometry(0.08, 8, 6), 0xffffff), 0.18, 2.18, 1.22);
+  add(root, mesh(new THREE.SphereGeometry(0.04, 6, 5), 0x1a1430), -0.18, 2.18, 1.28);
+  add(root, mesh(new THREE.SphereGeometry(0.04, 6, 5), 0x1a1430), 0.18, 2.18, 1.28);
+
+  [[-0.42, 0.42, 0.45], [0.42, 0.42, 0.45], [-0.48, 0.42, -0.5], [0.48, 0.42, -0.5]].forEach(([x, y, z]) => {
+    add(root, mesh(new THREE.CapsuleGeometry(0.16, 0.42, 3, 6), 0x5d7a30), x, y, z);
+    add(root, mesh(new THREE.SphereGeometry(0.18, 7, 5), 0xd8c878), x, 0.12, z + 0.08).scale.set(1.1, 0.5, 1.3);
+  });
+
+  const tail = add(root, mesh(new THREE.ConeGeometry(0.22, 1.1, 7), 0x6f8f3a), 0, 0.95, -1.15);
+  tail.rotation.x = Math.PI / 2.2;
+
+  root.userData = { body, head, jaw };
+  return root;
+}
+
+export function createRipto() {
+  const root = new THREE.Group();
+  root.name = 'ripto';
+
+  const body = add(root, mesh(new THREE.SphereGeometry(0.32, 10, 8), 0xe08a32), 0, 0.48, 0);
+  body.scale.set(1.05, 0.95, 0.9);
+  add(root, mesh(new THREE.SphereGeometry(0.22, 8, 6), 0xf0c070), 0, 0.4, 0.16).scale.set(0.9, 0.7, 0.7);
+
+  const head = add(root, mesh(new THREE.SphereGeometry(0.28, 10, 8), 0xe89840), 0, 0.92, 0.06);
+  head.scale.set(1.15, 0.95, 1);
+  const snout = add(root, mesh(new THREE.SphereGeometry(0.16, 8, 6), 0xf0c070), 0, 0.82, 0.28);
+  snout.scale.set(1.15, 0.7, 0.9);
+  add(root, mesh(new THREE.SphereGeometry(0.07, 8, 6), 0xffffff), -0.12, 0.98, 0.22);
+  add(root, mesh(new THREE.SphereGeometry(0.07, 8, 6), 0xffffff), 0.12, 0.98, 0.22);
+  add(root, mesh(new THREE.SphereGeometry(0.035, 6, 5), 0x1a1430), -0.12, 0.98, 0.28);
+  add(root, mesh(new THREE.SphereGeometry(0.035, 6, 5), 0x1a1430), 0.12, 0.98, 0.28);
+  const browL = add(root, mesh(new THREE.BoxGeometry(0.12, 0.03, 0.04), 0x6a3010), -0.12, 1.08, 0.24);
+  const browR = add(root, mesh(new THREE.BoxGeometry(0.12, 0.03, 0.04), 0x6a3010), 0.12, 1.08, 0.24);
+  browL.rotation.z = 0.35;
+  browR.rotation.z = -0.35;
+
+  const cape = mesh(new THREE.SphereGeometry(0.38, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.72), 0x5a2d8a, {
+    side: THREE.DoubleSide,
+  });
+  cape.position.set(0, 0.62, -0.12);
+  cape.scale.set(1.05, 1.15, 0.85);
+  cape.rotation.x = 0.35;
+  root.add(cape);
+
+  add(root, mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.18, 6), 0xe08a32), -0.28, 0.42, 0.08);
+  add(root, mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.18, 6), 0xe08a32), 0.28, 0.42, 0.08);
+  add(root, mesh(new THREE.SphereGeometry(0.08, 6, 5), 0xf0c070), -0.16, 0.12, 0.08);
+  add(root, mesh(new THREE.SphereGeometry(0.08, 6, 5), 0xf0c070), 0.16, 0.12, 0.08);
+
+  const scepter = new THREE.Group();
+  scepter.position.set(0.38, 0.55, 0.12);
+  add(scepter, mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.85, 6), 0xc9a24a), 0, 0.2, 0);
+  add(scepter, mesh(new THREE.OctahedronGeometry(0.1, 0), 0x66e0ff, { emissive: 0x2288aa, emissiveIntensity: 0.45 }), 0, 0.68, 0);
+  root.add(scepter);
+
+  root.userData = { body, head, cape, scepter };
   return root;
 }
 
@@ -270,11 +400,15 @@ export function createPortal(labelColor, skyColor, locked = false) {
   return g;
 }
 
-export function createTree() {
+export function createTree(textures) {
   const g = new THREE.Group();
-  add(g, mesh(new THREE.CylinderGeometry(0.16, 0.22, 1.1, 6), 0x8a5a32), 0, 0.55, 0);
-  add(g, mesh(new THREE.SphereGeometry(0.7, 8, 6), 0x3aaa4a), 0, 1.45, 0);
-  add(g, mesh(new THREE.SphereGeometry(0.5, 7, 6), 0x4ec45a), 0.25, 1.7, 0.1);
+  const bark = textures ? { map: textures.bark } : {};
+  const leaf = textures ? { map: textures.leaf } : {};
+  add(g, mesh(new THREE.CylinderGeometry(0.16, 0.24, 1.2, 7), 0x8a5a32, bark), 0, 0.6, 0);
+  const crown = add(g, mesh(new THREE.SphereGeometry(0.72, 9, 7), 0x3aaa4a, leaf), 0, 1.5, 0);
+  crown.scale.set(1.05, 0.9, 1);
+  add(g, mesh(new THREE.SphereGeometry(0.48, 8, 6), 0x4ec45a, leaf), 0.28, 1.78, 0.08);
+  add(g, mesh(new THREE.SphereGeometry(0.4, 8, 6), 0x349644, leaf), -0.26, 1.7, -0.06);
   return g;
 }
 

@@ -5,7 +5,8 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const distDir = path.join(root, 'dist-standalone');
-const outFile = path.join(root, 'summer-forest-slice-1.html');
+const outFile = path.join(root, 'summer-forest-test-play.html');
+const docsFile = path.join(root, 'docs', 'summer-forest-test-play.html');
 const faviconPath = path.join(root, 'public', 'favicon.svg');
 
 const build = spawnSync(
@@ -83,4 +84,6 @@ try {
 }
 
 fs.writeFileSync(outFile, html);
+fs.writeFileSync(docsFile, html);
 console.log(`Wrote ${outFile} (${fs.statSync(outFile).size} bytes)`);
+console.log(`Wrote ${docsFile} (${fs.statSync(docsFile).size} bytes)`);

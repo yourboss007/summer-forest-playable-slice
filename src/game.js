@@ -19,7 +19,7 @@ export class Game {
     this.audio = new GameAudio();
     this.clock = new THREE.Clock();
     this.mode = 'title';
-    this.retro = true;
+    this.retro = false;
     this.legend = true;
     this.skins = { bigHead: false, flat: false, color: 'classic' };
     this.camYaw = 0;
@@ -94,6 +94,7 @@ export class Game {
 
   start() {
     this.pipeline.setRetro(this.retro);
+    setMaterialJitter(this.scene, this.retro);
     this.renderer.domElement.addEventListener('click', () => this.audio.unlock());
     const loop = () => {
       requestAnimationFrame(loop);
@@ -184,8 +185,8 @@ export class Game {
       <div class="overlay" id="title">
         <div class="panel">
           <h1>Summer Forest</h1>
-          <p class="sub">Playable Slice 1 · a family adventure for Josh and his son</p>
-          <p>Spyro lands beside a gentle stream. Climb the worn stone steps, pass the ivy arch, and free the dragons trapped in emerald crystal. Plug in an Xbox controller, or play with keyboard and mouse.</p>
+          <p class="sub">Test play · first pass toward the design spec</p>
+          <p>Spyro lands beside a gentle stream. Climb the worn stone steps, pass the ivy arch, and free the dragons trapped in emerald crystal. Ripto and Gulp wait by the keep. Plug in an Xbox controller, or play with keyboard and mouse.</p>
           <div class="menu-actions">
             <button class="ps1" id="startBtn">Start Adventure</button>
           </div>
@@ -920,6 +921,20 @@ export class Game {
     }
     if (this.world.root.userData.vaultGem) {
       this.world.root.userData.vaultGem.rotation.y += dt * 1.5;
+    }
+    if (this.world.root.userData.ripto) {
+      const ripto = this.world.root.userData.ripto;
+      ripto.position.y = 6.55 + Math.sin(t * 2.2) * 0.04;
+      ripto.rotation.y = 0.2 + Math.sin(t * 0.8) * 0.12;
+      if (ripto.userData.scepter) ripto.userData.scepter.rotation.z = Math.sin(t * 1.6) * 0.08;
+    }
+    if (this.world.root.userData.gulp) {
+      const gulp = this.world.root.userData.gulp;
+      gulp.position.y = 4.65 + Math.sin(t * 1.4) * 0.03;
+      if (gulp.userData.jaw) gulp.userData.jaw.position.y = 1.68 + Math.sin(t * 2.4) * 0.03;
+    }
+    if (this.world.root.userData.waterfall) {
+      this.world.root.userData.waterfall.material.opacity = 0.72 + Math.sin(t * 3) * 0.08;
     }
     if (this.world.root.userData.whirl) {
       this.world.root.userData.whirl.rotation.y += dt * 2.4;

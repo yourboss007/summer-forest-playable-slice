@@ -172,7 +172,7 @@ export class GameAudio {
     if (!this.ctx || !this.musicOn) return;
     this.frostMix = frost;
     this.streakTimer = Math.max(0, this.streakTimer - dt);
-    const tempo = frost > 0.45 ? 0.42 : 0.28;
+    const tempo = frost > 0.45 ? 0.72 : 0.52;
     this.musicTimer += dt;
     if (this.musicTimer >= tempo) {
       this.musicTimer -= tempo;
@@ -180,54 +180,73 @@ export class GameAudio {
     }
   }
 
+  piano(freq, duration, peak, when = this.now()) {
+    const partials = [
+      [1, 1],
+      [2, 0.38],
+      [3, 0.14],
+      [4.02, 0.06],
+    ];
+    partials.forEach(([ratio, amp]) => {
+      const osc = this.ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq * ratio, when);
+      const gain = this.ctx.createGain();
+      const level = Math.max(0.0001, peak * amp);
+      gain.gain.setValueAtTime(0.0001, when);
+      gain.gain.exponentialRampToValueAtTime(level, when + 0.012);
+      gain.gain.exponentialRampToValueAtTime(level * 0.35, when + duration * 0.28);
+      gain.gain.exponentialRampToValueAtTime(0.0001, when + duration);
+      osc.connect(gain);
+      gain.connect(this.musicGain);
+      osc.start(when);
+      osc.stop(when + duration + 0.02);
+    });
+  }
+
+  pad(freqs, duration, peak, when = this.now()) {
+    freqs.forEach((freq, i) => {
+      const osc = this.ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, when);
+      osc.detune.setValueAtTime(i % 2 === 0 ? -4 : 5, when);
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, when);
+      gain.gain.exponentialRampToValueAtTime(peak, when + 0.18);
+      gain.gain.exponentialRampToValueAtTime(0.0001, when + duration);
+      osc.connect(gain);
+      gain.connect(this.musicGain);
+      osc.start(when);
+      osc.stop(when + duration + 0.02);
+    });
+  }
+
   playMusicStep(step, frost) {
     const t = this.now();
-    const melody = frost > 0.45
-      ? [523, 587, 659, 587, 494, 523, 440, 494]
-      : [659, 784, 880, 784, 698, 659, 587, 659, 784, 988, 880, 784, 698, 659, 587, 523];
-    const bass = frost > 0.45
-      ? [130, 130, 146, 146, 110, 110, 123, 123]
-      : [130, 164, 196, 164, 146, 174, 196, 220];
-    const note = melody[step % melody.length];
-    const b = bass[Math.floor(step / 2) % bass.length];
+    const icy = frost > 0.45;
+    const melody = icy
+      ? [392, 440, 494, 440, 370, 392, 330, 370]
+      : [523, 587, 659, 784, 659, 587, 523, 494, 523, 659, 587, 494, 440, 494, 523, 587];
+    const bass = icy
+      ? [98, 98, 110, 110, 87, 87, 98, 98]
+      : [131, 147, 165, 147, 131, 123, 131, 147];
+    const chords = icy
+      ? [[196, 233, 294], [175, 220, 262], [196, 247, 294], [165, 208, 247]]
+      : [[262, 330, 392], [220, 262, 330], [247, 294, 370], [196, 247, 294]];
 
-    const marimba = this.ctx.createOscillator();
-    marimba.type = 'triangle';
-    marimba.frequency.value = note;
-    const mg = this.ctx.createGain();
-    mg.gain.setValueAtTime(0.0001, t);
-    mg.gain.exponentialRampToValueAtTime(frost > 0.45 ? 0.08 : 0.14, t + 0.01);
-    mg.gain.exponentialRampToValueAtTime(0.0001, t + 0.24);
-    marimba.connect(mg);
-    mg.connect(this.musicGain);
-    marimba.start(t);
-    marimba.stop(t + 0.26);
+    const note = melody[step % melody.length];
+    this.piano(note, icy ? 1.15 : 0.95, icy ? 0.07 : 0.11, t);
 
     if (step % 2 === 0) {
-      const bassOsc = this.ctx.createOscillator();
-      bassOsc.type = 'sine';
-      bassOsc.frequency.value = b;
-      const bg = this.ctx.createGain();
-      bg.gain.setValueAtTime(0.0001, t);
-      bg.gain.exponentialRampToValueAtTime(0.16, t + 0.02);
-      bg.gain.exponentialRampToValueAtTime(0.0001, t + 0.4);
-      bassOsc.connect(bg);
-      bg.connect(this.musicGain);
-      bassOsc.start(t);
-      bassOsc.stop(t + 0.42);
+      this.piano(bass[Math.floor(step / 2) % bass.length], 1.35, icy ? 0.08 : 0.1, t);
     }
 
-    if (step % 4 === 2) {
-      const hat = this.ctx.createBufferSource();
-      const buffer = this.ctx.createBuffer(1, this.ctx.sampleRate * 0.05, this.ctx.sampleRate);
-      const data = buffer.getChannelData(0);
-      for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
-      hat.buffer = buffer;
-      const hg = this.ctx.createGain();
-      hg.gain.value = 0.04;
-      hat.connect(hg);
-      hg.connect(this.musicGain);
-      hat.start(t);
+    if (step % 4 === 0) {
+      this.pad(chords[Math.floor(step / 4) % chords.length], 2.1, icy ? 0.025 : 0.035, t);
+    }
+
+    if (!icy && step % 8 === 6) {
+      this.piano(note * 2, 0.55, 0.04, t + 0.18);
     }
   }
 }
