@@ -134,7 +134,7 @@ export class Input {
   }
 
   jumpPressed() {
-    return this.keyPressed('Space') || this.padPressedBtn(0) || this.pressed.has('MouseLeft');
+    return this.keyPressed('Space') || this.padPressedBtn(0);
   }
 
   jumpDown() {

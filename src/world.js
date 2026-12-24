@@ -31,37 +31,77 @@ export const GEM_COLORS = {
   magenta: { color: 0xff4ad2, value: 25 },
 };
 
+function smoothstep(edge0, edge1, value) {
+  const t = Math.min(1, Math.max(0, (value - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+}
+
+function insideRange(value, min, max, blend) {
+  return smoothstep(min - blend, min, value) * (1 - smoothstep(max, max + blend, value));
+}
+
+export function streamCenterX(z) {
+  return 2.15 + Math.sin(z * 0.09) * 0.42;
+}
+
+function streamCarve(x, z) {
+  if (z < 25.2 || z > 55.2) return 0;
+  const across = 1 - smoothstep(1.05, 2.45, Math.abs(x - streamCenterX(z)));
+  const along = insideRange(z, 26.2, 54.4, 1.5);
+  return -0.34 * across * along;
+}
+
+function rollingLand(x, z) {
+  const pathClear = 1 - insideRange(x, -5.5, 6.5, 2.2) * insideRange(z, 12, 56, 2);
+  const courtClear = 1 - insideRange(x, -16, 16, 2) * insideRange(z, -32, 14, 2);
+  const mask = Math.min(pathClear, courtClear);
+  return (Math.sin(x * 0.07) * Math.cos(z * 0.06) * 0.42 + Math.sin(x * 0.13 + z * 0.05) * 0.18) * mask;
+}
+
 function groundHeight(x, z) {
-  // Arrival basin and stream flats.
-  let y = 0;
-  // Worn stone steps climbing toward the archway.
-  if (z < 24 && z > 13 && Math.abs(x) < 7) {
-    const t = (24 - z) / 11;
-    y = Math.max(y, t * 2.25);
-  }
-  // Courtyard plateau.
-  if (z <= 13.2 && z >= -12 && Math.abs(x) < 14) y = Math.max(y, 2.25);
+  // Arrival basin, with a carved stream channel and gentle outer rolls.
+  let y = rollingLand(x, z);
+
+  // Worn stone steps climbing toward the archway, with soft shoulders.
+  const stepAlong = insideRange(z, 13.2, 24, 0.7);
+  const stepAcross = 1 - smoothstep(6.4, 8.2, Math.abs(x));
+  const stepT = Math.min(1, Math.max(0, (24 - z) / 10.8));
+  y = Math.max(y, stepT * 2.25 * stepAlong * stepAcross);
+
+  // Courtyard plateau with sloped edges, so walking the rim does not snap.
+  const court = insideRange(z, -12, 13.2, 1.7) * insideRange(x, -14, 14, 1.7);
+  y = Math.max(y, 2.25 * court);
+
   // Keep stairs.
-  if (z < -12 && z > -20 && Math.abs(x) < 5) {
-    const t = (-12 - z) / 8;
-    y = Math.max(y, 2.25 + t * 2.4);
+  const stairAlong = insideRange(z, -20, -12, 0.6);
+  const stairAcross = 1 - smoothstep(4.4, 5.6, Math.abs(x));
+  const stairT = Math.min(1, Math.max(0, (-12 - z) / 8));
+  y = Math.max(y, (2.25 + stairT * 2.4) * stairAlong * stairAcross);
+
+  // Keep balcony.
+  const balcony = insideRange(z, -28, -20, 0.8) * insideRange(x, -8, 8, 0.8);
+  y = Math.max(y, 4.65 * balcony);
+
+  // Ivy tower platforms, blended so the rim is a slope rather than a cliff.
+  const td = Math.hypot(x - 26, z + 6);
+  if (td < 4.2) {
+    const high = 1 - smoothstep(1.2, 1.8, td);
+    const mid = 1 - smoothstep(2.0, 2.7, td);
+    const low = 1 - smoothstep(3.1, 4.2, td);
+    y = Math.max(y, 2.1 * low, 4.2 * mid, 6.4 * high);
   }
-  if (z <= -20 && z >= -28 && Math.abs(x) < 8) y = Math.max(y, 4.65);
-  // Ivy tower platforms.
-  const tx = x - 26;
-  const tz = z + 6;
-  const td = Math.hypot(tx, tz);
-  if (td < 3.4) {
-    if (td < 1.5) y = Math.max(y, 6.4);
-    else if (td < 2.3) y = Math.max(y, 4.2);
-    else y = Math.max(y, 2.1);
-  }
+
   // Keep balcony for the glide alcove.
-  if (z < -26 && z > -31 && Math.abs(x) < 6) y = Math.max(y, 4.65);
+  const alcoveWalk = insideRange(z, -31, -26, 0.7) * insideRange(x, -6, 6, 0.7);
+  y = Math.max(y, 4.65 * alcoveWalk);
+
   // Glide alcove island.
-  if (Math.hypot(x + 2, z + 36) < 3.4) y = Math.max(y, 4.85);
+  const island = 1 - smoothstep(2.6, 4.0, Math.hypot(x + 2, z + 36));
+  y = Math.max(y, 4.85 * island);
+
   // Preview chambers sit far east.
   if (x > 170) y = 0;
+  else if (y < 0.55) y += streamCarve(x, z);
   return y;
 }
 
@@ -84,7 +124,7 @@ export function createWorld(scene) {
   const sun = new THREE.DirectionalLight(0xfff1d0, 1.35);
   sun.position.set(18, 28, 12);
   scene.add(hemi, sun);
-  scene.fog = new THREE.Fog(0xf3c8b4, 42, 120);
+  scene.fog = new THREE.Fog(0xf3c8b4, 55, 170);
 
   addTerrain(root, textures);
   addStream(root, textures);
@@ -93,9 +133,9 @@ export function createWorld(scene) {
   addCastle(root, textures);
   addMoat(root, textures);
   addGardens(root, textures);
-  addFrost(root);
+  addFrost(root, textures);
   addDistant(root, textures);
-  addVillains(root);
+  addVillains(root, textures);
   addPreviewChambers(root);
 
   const gems = [];
@@ -322,73 +362,122 @@ export function createWorld(scene) {
 }
 
 function addTerrain(root, textures) {
-  const grass = mesh(new THREE.CircleGeometry(64, 36), 0xffffff, { map: textures.grass });
-  grass.rotation.x = -Math.PI / 2;
-  root.add(grass);
-  const inner = mesh(new THREE.CircleGeometry(22, 24), 0xd8ffd0, { map: textures.grass });
-  inner.rotation.x = -Math.PI / 2;
-  inner.position.y = 0.02;
-  root.add(inner);
+  const geo = new THREE.PlaneGeometry(128, 120, 128, 120);
+  geo.rotateX(-Math.PI / 2);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    pos.setY(i, groundHeight(pos.getX(i), pos.getZ(i)));
+  }
+  geo.computeVertexNormals();
+  const land = mesh(geo, 0xffffff, { map: textures.grass });
+  root.add(land);
 
-  const court = mesh(new THREE.CylinderGeometry(13.5, 14.2, 2.25, 24), 0xffffff, { map: textures.stone });
-  court.position.set(0, 1.12, 0.4);
-  root.add(court);
-  const courtTop = mesh(new THREE.CircleGeometry(13.4, 24), 0xffffff, { map: textures.path });
+  const pathGeo = new THREE.PlaneGeometry(3.4, 28, 4, 18);
+  pathGeo.rotateX(-Math.PI / 2);
+  const pathPos = pathGeo.attributes.position;
+  for (let i = 0; i < pathPos.count; i++) {
+    const x = pathPos.getX(i) - 1.35;
+    const z = pathPos.getZ(i) + 39;
+    pathPos.setX(i, x);
+    pathPos.setY(i, groundHeight(x, z) + 0.035);
+    pathPos.setZ(i, z);
+  }
+  pathGeo.computeVertexNormals();
+  root.add(mesh(pathGeo, 0xffffff, { map: textures.dirt }));
+
+  const courtTop = mesh(new THREE.CircleGeometry(12.2, 28), 0xffffff, { map: textures.path });
   courtTop.rotation.x = -Math.PI / 2;
-  courtTop.position.set(0, 2.26, 0.4);
+  courtTop.position.set(0, 2.28, 0.4);
   root.add(courtTop);
   for (let i = 0; i < 18; i++) {
     const tile = mesh(new THREE.BoxGeometry(1.5, 0.04, 1.5), i % 2 ? 0xcbb892 : 0xe0d0b0);
     const a = (i / 18) * Math.PI * 2;
-    tile.position.set(Math.cos(a) * 7.5, 2.29, 0.4 + Math.sin(a) * 7.5);
+    tile.position.set(Math.cos(a) * 7.5, 2.31, 0.4 + Math.sin(a) * 7.5);
     tile.rotation.y = a;
     root.add(tile);
   }
 }
 
 function addStream(root, textures) {
-  const water = mesh(new THREE.PlaneGeometry(3.6, 36, 8, 16), 0xffffff, {
+  const geo = new THREE.PlaneGeometry(3.1, 29, 10, 28);
+  geo.rotateX(-Math.PI / 2);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const z = pos.getZ(i) + 40.2;
+    const x = pos.getX(i) + streamCenterX(z);
+    pos.setX(i, x);
+    pos.setZ(i, z);
+    pos.setY(i, groundHeight(x, z) + 0.1);
+  }
+  geo.computeVertexNormals();
+  const water = mesh(geo, 0xffffff, {
     map: textures.water,
     transparent: true,
-    opacity: 0.88,
+    opacity: 0.9,
   });
-  water.rotation.x = -Math.PI / 2;
-  water.position.set(0, 0.06, 38);
   water.userData.water = true;
   root.add(water);
   root.userData.water = water;
 
-  for (let i = 0; i < 8; i++) {
-    const rock = mesh(new THREE.SphereGeometry(0.28 + (i % 3) * 0.08, 6, 5), PALETTE.stoneDark);
-    rock.position.set((i % 2 ? 1.8 : -1.8), 0.12, 50 - i * 3.4);
-    rock.scale.y = 0.6;
+  for (let i = 0; i < 14; i++) {
+    const z = 52.5 - i * 2.05;
+    const side = i % 2 ? 1 : -1;
+    const x = streamCenterX(z) + side * (1.55 + (i % 3) * 0.12);
+    const rock = mesh(new THREE.DodecahedronGeometry(0.26 + (i % 3) * 0.07, 0), 0xffffff, { map: textures.stone });
+    rock.position.set(x, groundHeight(x, z) + 0.12, z);
+    rock.scale.set(1.15, 0.62, 0.95);
+    rock.rotation.set(0.2, i * 0.7, 0.1);
     root.add(rock);
   }
 }
 
 function addStepsAndArch(root, textures) {
-  for (let i = 0; i < 8; i++) {
-    const step = mesh(new THREE.BoxGeometry(8.5 - i * 0.15, 0.28, 1.35), 0xffffff, { map: textures.stone });
-    const z = 23.2 - i * 1.25;
-    const y = 0.14 + i * 0.28;
+  for (let i = 0; i < 9; i++) {
+    const z = 23.4 - i * 1.15;
+    const y = groundHeight(0, z) + 0.07;
+    const step = mesh(new THREE.BoxGeometry(8.8 - i * 0.12, 0.2, 1.12), 0xffffff, { map: textures.stone });
     step.position.set(0, y, z);
     root.add(step);
   }
+  [-4.7, 4.7].forEach((x) => {
+    const wall = mesh(new THREE.BoxGeometry(0.38, 0.55, 10.4), 0xffffff, { map: textures.stone });
+    wall.position.set(x, 1.35, 18.4);
+    wall.rotation.x = -0.2;
+    root.add(wall);
+  });
 
-  const left = mesh(new THREE.CylinderGeometry(0.7, 0.85, 4.6, 10), 0xffffff, { map: textures.stone });
-  const right = mesh(new THREE.CylinderGeometry(0.7, 0.85, 4.6, 10), 0xffffff, { map: textures.stone });
-  left.position.set(-4.2, 4.5, 13.1);
-  right.position.set(4.2, 4.5, 13.1);
+  const leftBase = mesh(new THREE.BoxGeometry(1.5, 0.45, 1.5), 0xffffff, { map: textures.stone });
+  const rightBase = mesh(new THREE.BoxGeometry(1.5, 0.45, 1.5), 0xffffff, { map: textures.stone });
+  leftBase.position.set(-4.35, 2.48, 13.1);
+  rightBase.position.set(4.35, 2.48, 13.1);
+  root.add(leftBase, rightBase);
+
+  const left = mesh(new THREE.CylinderGeometry(0.62, 0.78, 4.8, 12), 0xffffff, { map: textures.stone });
+  const right = mesh(new THREE.CylinderGeometry(0.62, 0.78, 4.8, 12), 0xffffff, { map: textures.stone });
+  left.position.set(-4.35, 4.7, 13.1);
+  right.position.set(4.35, 4.7, 13.1);
   root.add(left, right);
-  const top = mesh(new THREE.TorusGeometry(4.2, 0.55, 8, 16, Math.PI), 0xffffff, { map: textures.stone });
-  top.position.set(0, 6.55, 13.1);
-  top.rotation.z = Math.PI;
+
+  const top = mesh(new THREE.TorusGeometry(4.35, 0.48, 10, 20, Math.PI), 0xffffff, { map: textures.stone });
+  top.position.set(0, 7.05, 13.1);
   root.add(top);
-  for (let i = 0; i < 16; i++) {
-    const ivy = mesh(new THREE.SphereGeometry(0.26, 7, 5), 0xffffff, { map: textures.leaf });
-    ivy.scale.set(1.1, 0.7, 0.8);
-    ivy.position.set(-4.8 + (i % 8) * 1.35, 5.15 + Math.floor(i / 8) * 0.85, 13.75);
+  const keystone = mesh(new THREE.BoxGeometry(0.7, 0.55, 0.7), 0xffffff, { map: textures.stone });
+  keystone.position.set(0, 11.35, 13.1);
+  root.add(keystone);
+
+  for (let i = 0; i < 22; i++) {
+    const side = i < 11 ? -1 : 1;
+    const t = (i % 11) / 10;
+    const ivy = mesh(new THREE.SphereGeometry(0.22 + (i % 3) * 0.04, 7, 5), 0xffffff, { map: textures.leaf });
+    ivy.scale.set(1.15, 0.55, 0.7);
+    ivy.position.set(side * (4.55 - t * 0.4), 3.3 + t * 3.4, 13.72);
     root.add(ivy);
+  }
+  for (let i = 0; i < 10; i++) {
+    const hang = mesh(new THREE.ConeGeometry(0.16, 0.7 + (i % 3) * 0.18, 5), 0xffffff, { map: textures.leaf });
+    hang.position.set(-3.6 + i * 0.8, 6.15 - (i % 2) * 0.25, 13.55);
+    hang.rotation.x = Math.PI;
+    root.add(hang);
   }
 }
 
@@ -416,24 +505,50 @@ function addCourtyard(root, textures) {
   });
 }
 
+function addBattlements(root, textures, x, y, z, radius, count) {
+  for (let i = 0; i < count; i++) {
+    const a = (i / count) * Math.PI * 2;
+    const merlon = mesh(new THREE.BoxGeometry(0.42, 0.55, 0.42), 0xffffff, { map: textures.stone });
+    merlon.position.set(x + Math.cos(a) * radius, y, z + Math.sin(a) * radius);
+    merlon.rotation.y = -a;
+    root.add(merlon);
+  }
+}
+
 function addCastle(root, textures) {
-  const keep = mesh(new THREE.CylinderGeometry(5.4, 6.1, 8.2, 14), 0xffffff, { map: textures.stone });
+  const keep = mesh(new THREE.CylinderGeometry(5.4, 6.1, 8.2, 16), 0xffffff, { map: textures.stone });
   keep.position.set(0, 6.3, -16.4);
   root.add(keep);
-  const roof = mesh(new THREE.ConeGeometry(6.8, 3.6, 10), 0xffffff, { map: textures.roof });
-  roof.position.set(0, 12.1, -16.4);
+  const roof = mesh(new THREE.ConeGeometry(6.5, 2.8, 12), 0xffffff, { map: textures.roof });
+  roof.position.set(0, 11.7, -16.4);
   root.add(roof);
+  addBattlements(root, textures, 0, 10.55, -16.4, 5.55, 14);
+
+  [[-1.8, 7.4], [1.8, 7.4], [-1.8, 5.2], [1.8, 5.2]].forEach(([x, y]) => {
+    const windowMesh = mesh(new THREE.BoxGeometry(0.7, 1.05, 0.18), 0x3a2a48);
+    windowMesh.position.set(x, y, -10.35);
+    root.add(windowMesh);
+    const glow = mesh(new THREE.BoxGeometry(0.5, 0.8, 0.08), 0xffd27a, { emissive: 0xaa7020, emissiveIntensity: 0.25 });
+    glow.position.set(x, y, -10.28);
+    root.add(glow);
+  });
+
   [[-5.6, -14.2], [5.6, -14.2]].forEach(([x, z]) => {
-    const turret = mesh(new THREE.CylinderGeometry(1.3, 1.5, 7.2, 10), 0xffffff, { map: textures.stone });
+    const turret = mesh(new THREE.CylinderGeometry(1.3, 1.5, 7.2, 12), 0xffffff, { map: textures.stone });
     turret.position.set(x, 5.8, z);
     root.add(turret);
     const cap = mesh(new THREE.ConeGeometry(1.7, 1.6, 8), 0xffffff, { map: textures.roof });
     cap.position.set(x, 10.1, z);
     root.add(cap);
+    addBattlements(root, textures, x, 9.5, z, 1.4, 8);
   });
   const door = mesh(new THREE.BoxGeometry(2.2, 3.2, 0.3), 0x6a4a32);
   door.position.set(0, 3.9, -11.9);
   root.add(door);
+  const doorArch = mesh(new THREE.TorusGeometry(1.15, 0.16, 8, 12, Math.PI), 0xffffff, { map: textures.stone });
+  doorArch.position.set(0, 5.45, -11.85);
+  doorArch.rotation.z = 0;
+  root.add(doorArch);
 
   for (let i = 0; i < 6; i++) {
     const step = mesh(new THREE.BoxGeometry(5.2, 0.3, 1.1), 0xffffff, { map: textures.stone });
@@ -445,13 +560,19 @@ function addCastle(root, textures) {
   const wallN = mesh(new THREE.BoxGeometry(48, 3.2, 1.4), 0xffffff, { map: textures.stone });
   wallN.position.set(0, 1.6, -30);
   root.add(wallN);
+  for (let i = 0; i < 16; i++) {
+    const merlon = mesh(new THREE.BoxGeometry(0.7, 0.55, 0.7), 0xffffff, { map: textures.stone });
+    merlon.position.set(-21 + i * 2.8, 3.45, -30);
+    root.add(merlon);
+  }
   [[-28, -8], [28, -8], [-26, 18], [26, 18]].forEach(([x, z]) => {
-    const tower = mesh(new THREE.CylinderGeometry(2.1, 2.4, 6.5, 10), 0xffffff, { map: textures.stone });
+    const tower = mesh(new THREE.CylinderGeometry(2.1, 2.4, 6.5, 12), 0xffffff, { map: textures.stone });
     tower.position.set(x, 3.25, z);
     root.add(tower);
     const cap = mesh(new THREE.ConeGeometry(2.6, 1.8, 8), 0xffffff, { map: textures.roof });
     cap.position.set(x, 7.3, z);
     root.add(cap);
+    addBattlements(root, textures, x, 6.7, z, 2.2, 8);
   });
 
   // Ivy tower climb.
@@ -490,14 +611,14 @@ function addCastle(root, textures) {
 }
 
 function addMoat(root, textures) {
-  const moat = mesh(new THREE.RingGeometry(18.5, 24.5, 36), 0xffffff, {
+  const moat = mesh(new THREE.RingGeometry(11.5, 15.2, 40), 0xffffff, {
     map: textures.water,
     transparent: true,
     opacity: 0.86,
     side: THREE.DoubleSide,
   });
   moat.rotation.x = -Math.PI / 2;
-  moat.position.set(0, 0.05, -8);
+  moat.position.set(0, 0.08, -18.5);
   root.add(moat);
 
   const fall = mesh(new THREE.PlaneGeometry(2.2, 4.4, 1, 6), 0xffffff, {
@@ -511,19 +632,26 @@ function addMoat(root, textures) {
   root.userData.waterfall = fall;
 }
 
-function addVillains(root) {
-  const gulp = createGulp();
-  gulp.position.set(-3.4, 4.65, -27.4);
-  gulp.rotation.y = 0.35;
-  gulp.scale.setScalar(0.92);
+function addVillains(root, textures) {
+  const gulp = createGulp(textures);
+  const gulpX = -7.4;
+  const gulpZ = -8.1;
+  const gulpY = groundHeight(gulpX, gulpZ);
+  gulp.position.set(gulpX, gulpY, gulpZ);
+  gulp.rotation.y = 0.2;
+  gulp.scale.setScalar(1.05);
   root.add(gulp);
 
-  const ripto = createRipto();
-  ripto.position.set(-3.15, 6.55, -27.15);
-  ripto.rotation.y = 0.2;
-  ripto.scale.setScalar(1.05);
+  const ripto = createRipto(textures);
+  const riptoX = -4.7;
+  const riptoZ = -7.3;
+  ripto.position.set(riptoX, groundHeight(riptoX, riptoZ), riptoZ);
+  ripto.rotation.y = 0.35;
+  ripto.scale.setScalar(1.35);
   root.add(ripto);
 
+  gulp.userData.baseY = gulp.position.y;
+  ripto.userData.baseY = ripto.position.y;
   root.userData.gulp = gulp;
   root.userData.ripto = ripto;
 }
@@ -550,7 +678,7 @@ function addGardens(root, textures) {
   }
 }
 
-function addFrost(root) {
+function addFrost(root, textures) {
   const frostMeshes = [];
   const rim = mesh(new THREE.RingGeometry(40, 62, 24), PALETTE.frost, { transparent: true, opacity: 0.55, side: THREE.DoubleSide });
   rim.rotation.x = -Math.PI / 2;
@@ -566,35 +694,58 @@ function addFrost(root) {
     root.add(ice);
     frostMeshes.push(ice);
   }
+  for (let i = 0; i < 7; i++) {
+    const icicle = mesh(new THREE.ConeGeometry(0.08, 0.55 + (i % 3) * 0.12, 5), 0xe8f7ff, { transparent: true, opacity: 0.82 });
+    icicle.position.set(-3.2 + i * 1.05, 6.35, 13.35);
+    icicle.rotation.x = Math.PI;
+    root.add(icicle);
+    frostMeshes.push(icicle);
+  }
   root.userData.frostMeshes = frostMeshes;
+  root.userData.textures = textures;
 }
 
 function addDistant(root, textures) {
-  for (let i = 0; i < 10; i++) {
-    const a = (i / 10) * Math.PI * 2;
-    const hill = mesh(new THREE.SphereGeometry(10 + (i % 3) * 3, 8, 6), i % 2 ? 0x7aa0c8 : 0x8ab0a0);
-    hill.position.set(Math.cos(a) * 90, -2, Math.sin(a) * 90);
-    hill.scale.y = 0.35;
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    const hill = mesh(new THREE.SphereGeometry(12 + (i % 3) * 3.5, 10, 7), i % 2 ? 0x8aafc4 : 0x9bb8a4);
+    hill.position.set(Math.cos(a) * 96, -3.5, Math.sin(a) * 96);
+    hill.scale.set(1.15, 0.32, 1);
     root.add(hill);
   }
-  [[-40, -70], [36, -74], [0, -82], [-58, 20], [60, 16]].forEach(([x, z], i) => {
-    const rock = mesh(new THREE.SphereGeometry(3.4 + (i % 2), 8, 6), 0xffffff, { map: textures.stone });
-    rock.position.set(x, 5.2, z);
-    rock.scale.set(1.3, 0.55, 1.15);
-    root.add(rock);
-    const grass = mesh(new THREE.SphereGeometry(2.8, 8, 6), 0xffffff, { map: textures.grass });
-    grass.position.set(x, 6.3, z);
-    grass.scale.set(1.15, 0.28, 1);
-    root.add(grass);
-    const tip = mesh(new THREE.ConeGeometry(1.1, 2.4, 6), 0xffffff, { map: textures.stone });
-    tip.position.set(x, 3.2, z);
+  [
+    [-38, 15.8, -58],
+    [36, 17.4, -60],
+    [4, 19.2, -66],
+    [-54, 14.8, 8],
+    [56, 16.2, 6],
+    [-16, 21.2, -54],
+  ].forEach(([x, y, z], i) => {
+    const island = new THREE.Group();
+    island.position.set(x, y, z);
+    const rock = mesh(new THREE.SphereGeometry(3.6 + (i % 2) * 0.5, 9, 7), 0xffffff, { map: textures.stone });
+    rock.scale.set(1.35, 0.55, 1.15);
+    island.add(rock);
+    const grass = mesh(new THREE.SphereGeometry(3.1, 9, 7), 0xffffff, { map: textures.grass });
+    grass.position.y = 1.15;
+    grass.scale.set(1.2, 0.28, 1.05);
+    island.add(grass);
+    const tip = mesh(new THREE.ConeGeometry(1.25, 3.1, 6), 0xffffff, { map: textures.stone });
+    tip.position.y = -2.3;
     tip.rotation.x = Math.PI;
-    root.add(tip);
+    island.add(tip);
+    if (i % 2 === 0) {
+      const tree = createTree(textures);
+      tree.position.set(0.3, 1.35, 0.1);
+      tree.scale.setScalar(0.7);
+      island.add(tree);
+    }
+    root.add(island);
   });
-  for (let i = 0; i < 6; i++) {
-    const cloud = mesh(new THREE.SphereGeometry(3.5, 7, 5), 0xfff4ea, { transparent: true, opacity: 0.7 });
-    cloud.position.set(-30 + i * 12, 18 + (i % 2) * 3, -50 - (i % 3) * 6);
-    cloud.scale.set(1.8, 0.55, 1);
+  for (let i = 0; i < 8; i++) {
+    const cloud = mesh(new THREE.SphereGeometry(3.8, 8, 6), 0xfff4ea, { transparent: true, opacity: 0.72 });
+    cloud.position.set(-36 + i * 11, 17 + (i % 3) * 2.4, -48 - (i % 3) * 7);
+    cloud.scale.set(1.9, 0.52, 1.05);
     root.add(cloud);
   }
 }

@@ -5,8 +5,8 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const distDir = path.join(root, 'dist-standalone');
-const outFile = path.join(root, 'summer-forest-test-play.html');
-const docsFile = path.join(root, 'docs', 'summer-forest-test-play.html');
+const outFile = path.join(root, 'summer-forest-rebuild.html');
+const docsFile = path.join(root, 'docs', 'summer-forest-rebuild.html');
 const faviconPath = path.join(root, 'public', 'favicon.svg');
 
 const build = spawnSync(

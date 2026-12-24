@@ -53,7 +53,7 @@ export class Game {
     this.scene.add(this.spyro, this.sparx);
 
     this.player = {
-      pos: new THREE.Vector3(0, 0, 46),
+      pos: new THREE.Vector3(-1.5, this.world.groundHeight(-1.5, 46), 46),
       vel: new THREE.Vector3(),
       yaw: Math.PI,
       grounded: true,
@@ -185,7 +185,7 @@ export class Game {
       <div class="overlay" id="title">
         <div class="panel">
           <h1>Summer Forest</h1>
-          <p class="sub">Test play · first pass toward the design spec</p>
+          <p class="sub">Summer Forest rebuild · Year of the Dragon homeworld feel</p>
           <p>Spyro lands beside a gentle stream. Climb the worn stone steps, pass the ivy arch, and free the dragons trapped in emerald crystal. Ripto and Gulp wait by the keep. Plug in an Xbox controller, or play with keyboard and mouse.</p>
           <div class="menu-actions">
             <button class="ps1" id="startBtn">Start Adventure</button>
@@ -275,7 +275,8 @@ export class Game {
     applySkin(this.spyro, this.skins.color);
     const head = this.spyro.userData.head;
     head.scale.setScalar(this.skins.bigHead ? 1.85 : 1);
-    this.spyro.scale.set(1, this.skins.flat ? 0.28 : 1, 1);
+    const base = this.spyro.userData.baseScale || 1;
+    this.spyro.scale.set(base, this.skins.flat ? 0.28 * base : base, base);
   }
 
   toggleRetro() {
@@ -368,11 +369,11 @@ export class Game {
 
   updateAttract(dt) {
     const t = this.clock.elapsedTime;
-    this.spyro.position.set(0, 0.1, 46);
+    this.spyro.position.set(-1.5, 0.1, 46);
     this.spyro.rotation.y = Math.PI + Math.sin(t * 0.4) * 0.2;
     this.camera.position.set(Math.sin(t * 0.15) * 10, 5.5, 54);
     this.camera.lookAt(0, 2.2, 20);
-    this.sparx.position.set(0.6, 1.3, 46.4);
+    this.sparx.position.set(-0.9, 1.3, 46.4);
   }
 
   updatePlay(dt) {
@@ -464,13 +465,15 @@ export class Game {
       if (p.vel.y < 0.2 && p.pos.y < this.world.groundHeight(p.pos.x, p.pos.z) + 1.4) p.hovering = false;
     }
 
+    const prevX = p.pos.x;
+    const prevZ = p.pos.z;
     p.pos.x += p.vel.x * dt;
     p.pos.z += p.vel.z * dt;
     p.pos.y += p.vel.y * dt;
 
     if (!this.world.inBounds(p.pos.x, p.pos.z)) {
-      p.pos.x -= p.vel.x * dt;
-      p.pos.z -= p.vel.z * dt;
+      p.pos.x = prevX;
+      p.pos.z = prevZ;
       p.vel.x *= -0.2;
       p.vel.z *= -0.2;
     }
@@ -478,7 +481,25 @@ export class Game {
     this.resolveWalls();
 
     const ground = this.world.groundHeight(p.pos.x, p.pos.z);
-    if (p.pos.y <= ground) {
+    const rise = ground - p.pos.y;
+    const drop = p.pos.y - ground;
+    if (p.grounded && p.vel.y <= 0.05) {
+      if (rise > 0.62) {
+        p.pos.x = prevX;
+        p.pos.z = prevZ;
+        p.vel.x = 0;
+        p.vel.z = 0;
+        p.pos.y = this.world.groundHeight(p.pos.x, p.pos.z);
+      } else if (drop > 0.72) {
+        p.grounded = false;
+      } else {
+        p.pos.y = ground;
+        p.vel.y = 0;
+        p.grounded = true;
+        p.gliding = false;
+        p.hovering = false;
+      }
+    } else if (p.pos.y <= ground) {
       p.pos.y = ground;
       p.vel.y = 0;
       p.grounded = true;
@@ -489,7 +510,7 @@ export class Game {
     }
 
     if (p.pos.y < -4) {
-      p.pos.set(0, 0.2, 46);
+      p.pos.set(-1.5, 0.2, 46);
       p.vel.set(0, 0, 0);
     }
 
@@ -917,21 +938,22 @@ export class Game {
   updateWorldFx(dt) {
     const t = this.clock.elapsedTime;
     if (this.world.root.userData.water) {
-      this.world.root.userData.water.position.y = 0.06 + Math.sin(t * 1.5) * 0.02;
+      this.world.root.userData.water.position.y = Math.sin(t * 1.5) * 0.025;
     }
     if (this.world.root.userData.vaultGem) {
       this.world.root.userData.vaultGem.rotation.y += dt * 1.5;
     }
     if (this.world.root.userData.ripto) {
       const ripto = this.world.root.userData.ripto;
-      ripto.position.y = 6.55 + Math.sin(t * 2.2) * 0.04;
-      ripto.rotation.y = 0.2 + Math.sin(t * 0.8) * 0.12;
-      if (ripto.userData.scepter) ripto.userData.scepter.rotation.z = Math.sin(t * 1.6) * 0.08;
+      ripto.position.y = ripto.userData.baseY + Math.sin(t * 2.2) * 0.03;
+      ripto.rotation.y = 0.35 + Math.sin(t * 0.8) * 0.1;
+      if (ripto.userData.scepter) ripto.userData.scepter.rotation.z = Math.sin(t * 1.6) * 0.1;
+      if (ripto.userData.cape) ripto.userData.cape.rotation.x = 0.32 + Math.sin(t * 1.3) * 0.05;
     }
     if (this.world.root.userData.gulp) {
       const gulp = this.world.root.userData.gulp;
-      gulp.position.y = 4.65 + Math.sin(t * 1.4) * 0.03;
-      if (gulp.userData.jaw) gulp.userData.jaw.position.y = 1.68 + Math.sin(t * 2.4) * 0.03;
+      gulp.position.y = gulp.userData.baseY + Math.sin(t * 1.4) * 0.03;
+      if (gulp.userData.jaw) gulp.userData.jaw.rotation.x = 0.08 + Math.sin(t * 2.4) * 0.1;
     }
     if (this.world.root.userData.waterfall) {
       this.world.root.userData.waterfall.material.opacity = 0.72 + Math.sin(t * 3) * 0.08;

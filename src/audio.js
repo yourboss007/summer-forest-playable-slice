@@ -166,17 +166,183 @@ export class GameAudio {
     this.musicOn = true;
     this.step = 0;
     this.musicTimer = 0;
+    this.ensureLoop();
+  }
+
+  async ensureLoop() {
+    if (!this.ctx || this.loopSource || this.renderingLoop) return;
+    this.renderingLoop = true;
+    try {
+      this.loopBuffer = await this.renderHomeworldLoop();
+      if (!this.musicOn || !this.ctx) return;
+      const source = this.ctx.createBufferSource();
+      source.buffer = this.loopBuffer;
+      source.loop = true;
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 4200;
+      source.connect(filter);
+      filter.connect(this.musicGain);
+      source.start();
+      this.loopSource = source;
+      this.loopFilter = filter;
+    } finally {
+      this.renderingLoop = false;
+    }
+  }
+
+  pianoTone(ctx, dest, freq, when, duration, peak) {
+    const partials = [
+      [1, 1],
+      [2.003, 0.42],
+      [3.01, 0.16],
+      [4.04, 0.07],
+      [5.08, 0.03],
+    ];
+    partials.forEach(([ratio, amp]) => {
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq * ratio, when);
+      const gain = ctx.createGain();
+      const level = Math.max(0.0002, peak * amp);
+      gain.gain.setValueAtTime(0.0001, when);
+      gain.gain.exponentialRampToValueAtTime(level, when + 0.008);
+      gain.gain.exponentialRampToValueAtTime(Math.max(0.0001, level * 0.32), when + duration * 0.28);
+      gain.gain.exponentialRampToValueAtTime(0.0001, when + duration);
+      osc.connect(gain);
+      gain.connect(dest);
+      osc.start(when);
+      osc.stop(when + duration + 0.03);
+    });
+
+    const hammer = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.03), ctx.sampleRate);
+    const data = hammer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
+    const noise = ctx.createBufferSource();
+    noise.buffer = hammer;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = Math.min(4200, freq * 6);
+    filter.Q.value = 0.8;
+    const noiseGain = ctx.createGain();
+    noiseGain.gain.setValueAtTime(peak * 0.18, when);
+    noiseGain.gain.exponentialRampToValueAtTime(0.0001, when + 0.03);
+    noise.connect(filter);
+    filter.connect(noiseGain);
+    noiseGain.connect(dest);
+    noise.start(when);
+  }
+
+  harpTone(ctx, dest, freq, when, duration, peak) {
+    [1, 2, 3].forEach((ratio, i) => {
+      const osc = ctx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq * ratio, when);
+      const gain = ctx.createGain();
+      const level = Math.max(0.0002, peak * [1, 0.28, 0.08][i]);
+      gain.gain.setValueAtTime(0.0001, when);
+      gain.gain.exponentialRampToValueAtTime(level, when + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, when + duration);
+      osc.connect(gain);
+      gain.connect(dest);
+      osc.start(when);
+      osc.stop(when + duration + 0.02);
+    });
+  }
+
+  async renderHomeworldLoop() {
+    const sampleRate = 22050;
+    const seconds = 24;
+    const offline = new OfflineAudioContext(2, sampleRate * seconds, sampleRate);
+    const master = offline.createGain();
+    master.gain.value = 0.86;
+    const left = offline.createGain();
+    const right = offline.createGain();
+    left.gain.value = 1;
+    right.gain.value = 1;
+    const merger = offline.createChannelMerger(2);
+    master.connect(left);
+    master.connect(right);
+    left.connect(merger, 0, 0);
+    right.connect(merger, 0, 1);
+    merger.connect(offline.destination);
+
+    const chords = [
+      [262, 330, 392, 494],
+      [220, 262, 330, 392],
+      [247, 294, 370, 440],
+      [196, 247, 294, 370],
+      [262, 330, 392, 523],
+      [175, 220, 262, 330],
+    ];
+    const melody = [523, 587, 659, 587, 523, 494, 440, 494, 523, 659, 587, 494, 440, 392, 440, 494, 523, 494, 440, 392, 440, 494, 523, 587];
+    const bass = [131, 110, 123, 98, 131, 87];
+    const harp = [784, 659, 880, 740, 698, 587];
+
+    const air = offline.createBuffer(1, sampleRate * seconds, sampleRate);
+    const airData = air.getChannelData(0);
+    for (let i = 0; i < airData.length; i++) airData[i] = (Math.random() * 2 - 1) * 0.035;
+    const airSrc = offline.createBufferSource();
+    airSrc.buffer = air;
+    const airFilter = offline.createBiquadFilter();
+    airFilter.type = 'lowpass';
+    airFilter.frequency.value = 680;
+    const airGain = offline.createGain();
+    airGain.gain.value = 0.22;
+    airSrc.connect(airFilter);
+    airFilter.connect(airGain);
+    airGain.connect(master);
+    airSrc.start(0);
+
+    for (let bar = 0; bar < 6; bar++) {
+      const t0 = bar * 4;
+      chords[bar].forEach((freq, i) => {
+        const osc = offline.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        osc.detune.value = i % 2 === 0 ? -6 : 5;
+        const gain = offline.createGain();
+        gain.gain.setValueAtTime(0.0001, t0);
+        gain.gain.exponentialRampToValueAtTime(0.032, t0 + 0.55);
+        gain.gain.setValueAtTime(0.032, t0 + 3.15);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 4);
+        osc.connect(gain);
+        gain.connect(master);
+        osc.start(t0);
+        osc.stop(t0 + 4.02);
+      });
+      this.pianoTone(offline, master, bass[bar], t0, 2.6, 0.15);
+      this.pianoTone(offline, master, bass[bar] * 1.5, t0 + 2, 2.1, 0.08);
+      this.harpTone(offline, master, harp[bar], t0 + 1.15, 1.6, 0.045);
+      this.harpTone(offline, master, harp[bar] * 1.25, t0 + 2.7, 1.4, 0.035);
+    }
+
+    melody.forEach((freq, i) => {
+      this.pianoTone(offline, master, freq, i * 1.0, 1.55, 0.1);
+    });
+
+    const rendered = await offline.startRendering();
+    const fade = Math.floor(sampleRate * 1.2);
+    for (let ch = 0; ch < rendered.numberOfChannels; ch++) {
+      const data = rendered.getChannelData(ch);
+      for (let i = 0; i < fade; i++) {
+        const t = i / fade;
+        const end = data.length - fade + i;
+        data[end] = data[end] * (1 - t) + data[i] * t;
+      }
+    }
+    return rendered;
   }
 
   update(dt, frost = 0) {
     if (!this.ctx || !this.musicOn) return;
     this.frostMix = frost;
     this.streakTimer = Math.max(0, this.streakTimer - dt);
-    const tempo = frost > 0.45 ? 0.72 : 0.52;
-    this.musicTimer += dt;
-    if (this.musicTimer >= tempo) {
-      this.musicTimer -= tempo;
-      this.playMusicStep(this.step++, frost);
+    if (this.loopSource) {
+      this.loopSource.playbackRate.value = frost > 0.45 ? 0.86 : 1;
+    }
+    if (this.loopFilter) {
+      this.loopFilter.frequency.value = frost > 0.45 ? 1400 : 4200;
     }
   }
 
