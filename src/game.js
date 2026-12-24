@@ -732,7 +732,7 @@ export class Game {
       this.previewRing = new THREE.Mesh(
         new THREE.TorusGeometry(1.1, 0.12, 8, 16),
         (() => {
-          const material = new THREE.MeshLambertMaterial({ color: 0xffe08a, emissive: 0xaa8020 });
+          const material = new THREE.MeshLambertMaterial({ color: 0xffe08a, emissive: 0xaa8020, flatShading: true });
           applyPs1Material(material, this.retro);
           return material;
         })()
@@ -867,7 +867,7 @@ export class Game {
       const fire = new THREE.Mesh(
         new THREE.SphereGeometry(0.12 + Math.random() * 0.1, 5, 4),
         (() => {
-          const material = new THREE.MeshLambertMaterial({ color: i % 2 ? 0xffcc55 : 0xff6622, emissive: 0xff4400 });
+          const material = new THREE.MeshLambertMaterial({ color: i % 2 ? 0xffcc55 : 0xff6622, emissive: 0xff4400, flatShading: true });
           applyPs1Material(material, this.retro);
           return material;
         })()
@@ -917,7 +917,7 @@ export class Game {
         const gem = new THREE.Mesh(
           new THREE.OctahedronGeometry(0.16, 0),
           (() => {
-            const material = new THREE.MeshLambertMaterial({ color: colors[i % colors.length], emissive: colors[i % colors.length] });
+            const material = new THREE.MeshLambertMaterial({ color: colors[i % colors.length], emissive: colors[i % colors.length], flatShading: true });
             applyPs1Material(material, this.retro);
             return material;
           })()

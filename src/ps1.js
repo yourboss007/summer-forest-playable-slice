@@ -34,7 +34,7 @@ export function createRenderer(canvas) {
 export function applyPs1Material(material, enabled) {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uJitter = { value: enabled ? 1 : 0 };
-    shader.uniforms.uSnap = { value: 64.0 };
+    shader.uniforms.uSnap = { value: 240.0 };
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
@@ -80,6 +80,7 @@ export class Ps1Pipeline {
       minFilter: THREE.NearestFilter,
       magFilter: THREE.NearestFilter,
       depthBuffer: true,
+      colorSpace: THREE.NoColorSpace,
     });
     this.quadScene = new THREE.Scene();
     this.quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -104,9 +105,10 @@ export class Ps1Pipeline {
         ${ditherChunk}
         void main() {
           vec3 color = texture2D(tDiffuse, vUv).rgb;
+          color = linearToOutputTexel(vec4(color, 1.0)).rgb;
           if (uDither > 0.5) {
             float d = bayer4(floor(vUv * uResolution)) - 0.5;
-            color += d * (1.0 / 32.0);
+            color += d * (1.0 / 24.0);
             color = floor(color * 31.0 + d * 0.5 + 0.5) / 31.0;
           }
           gl_FragColor = vec4(color, 1.0);
@@ -157,7 +159,8 @@ export function makeSkyMaterial() {
     uniforms: {
       uWarm: { value: 1 },
       uJitter: { value: 1 },
-      uSnap: { value: 64.0 },
+      uLinear: { value: 1 },
+      uSnap: { value: 240.0 },
     },
     vertexShader: `
       uniform float uJitter;
@@ -179,17 +182,26 @@ export function makeSkyMaterial() {
     fragmentShader: `
       uniform float uWarm;
       uniform float uJitter;
+      uniform float uLinear;
       varying vec3 vPos;
+      vec3 srgbToLinear(vec3 c) {
+        vec3 cutoff = step(vec3(0.04045), c);
+        vec3 low = c / 12.92;
+        vec3 high = pow((c + 0.055) / 1.055, vec3(2.4));
+        return mix(low, high, cutoff);
+      }
       void main() {
         float h = normalize(vPos).y;
         vec3 peach = mix(vec3(0.78, 0.86, 0.96), vec3(1.00, 0.72, 0.54), uWarm);
         vec3 pink  = mix(vec3(0.70, 0.80, 0.94), vec3(0.98, 0.64, 0.70), uWarm);
         vec3 blue  = mix(vec3(0.58, 0.74, 0.92), vec3(0.42, 0.68, 0.94), uWarm);
-        vec3 col = mix(peach, pink, smoothstep(-0.12, 0.18, h));
-        col = mix(col, blue, smoothstep(0.12, 0.72, h));
+        float band = floor(clamp(h, -0.2, 0.85) * 14.0) / 14.0;
+        vec3 col = mix(peach, pink, smoothstep(-0.12, 0.18, band));
+        col = mix(col, blue, smoothstep(0.12, 0.72, band));
         if (uJitter > 0.5) {
           col = floor(col * 31.0 + 0.5) / 31.0;
         }
+        if (uLinear > 0.5) col = srgbToLinear(col);
         gl_FragColor = vec4(col, 1.0);
       }
     `,
@@ -201,4 +213,6 @@ export function makeSkyMaterial() {
 export function setSkyJitter(skyMat, enabled) {
   if (!skyMat || !skyMat.uniforms) return;
   skyMat.uniforms.uJitter.value = enabled ? 1 : 0;
+  if (skyMat.uniforms.uLinear) skyMat.uniforms.uLinear.value = enabled ? 1 : 0;
+  if (skyMat.uniforms.uSnap) skyMat.uniforms.uSnap.value = enabled ? 240.0 : 64.0;
 }

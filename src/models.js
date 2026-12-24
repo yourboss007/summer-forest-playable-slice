@@ -19,12 +19,14 @@ export const PALETTE = {
 };
 
 export function mat(color, extras = {}) {
+  const flatShading = extras.flatShading !== false;
   const material = new THREE.MeshLambertMaterial({
     color,
-    flatShading: false,
     ...extras,
+    flatShading,
   });
   applyPs1Material(material, true);
+  material.flatShading = flatShading;
   return material;
 }
 
@@ -47,6 +49,13 @@ function canvasMap(draw, size = 64) {
   canvas.height = size;
   const ctx = canvas.getContext('2d');
   draw(ctx, size);
+  const image = ctx.getImageData(0, 0, size, size);
+  for (let i = 0; i < image.data.length; i += 4) {
+    image.data[i] = Math.round(image.data[i] / 8) * 8;
+    image.data[i + 1] = Math.round(image.data[i + 1] / 8) * 8;
+    image.data[i + 2] = Math.round(image.data[i + 2] / 8) * 8;
+  }
+  ctx.putImageData(image, 0, 0);
   const texture = new THREE.CanvasTexture(canvas);
   texture.wrapS = THREE.RepeatWrapping;
   texture.wrapT = THREE.RepeatWrapping;
@@ -104,7 +113,7 @@ export function createSpyro() {
   const bellyHide = { map: BELLY_PLATES };
   const wingHide = { map: WING_MEMBRANE, side: THREE.DoubleSide };
 
-  const body = add(root, mesh(new THREE.SphereGeometry(0.3, 10, 8), PALETTE.spyro, hide), 0, 0.5, -0.04);
+  const body = add(root, mesh(new THREE.SphereGeometry(0.3, 7, 6), PALETTE.spyro, hide), 0, 0.5, -0.04);
   body.scale.set(0.82, 0.7, 1.55);
 
   const chest = add(root, mesh(new THREE.SphereGeometry(0.23, 9, 7), PALETTE.spyro, hide), 0, 0.56, 0.3);
@@ -133,7 +142,7 @@ export function createSpyro() {
   head.position.set(0, 1.1, 0.52);
   root.add(head);
 
-  const skull = add(head, mesh(new THREE.SphereGeometry(0.26, 10, 8), PALETTE.spyro, hide), 0, 0.06, -0.02);
+  const skull = add(head, mesh(new THREE.SphereGeometry(0.26, 7, 6), PALETTE.spyro, hide), 0, 0.06, -0.02);
   skull.scale.set(1.05, 0.96, 1.0);
 
   const cheekL = add(head, mesh(new THREE.SphereGeometry(0.11, 10, 8), PALETTE.spyro, hide), -0.18, -0.02, 0.08);
@@ -362,14 +371,14 @@ export function createGulp(textures) {
   const hide = textures?.gulpHide ? { map: textures.gulpHide } : {};
   const bellyHide = textures?.hide ? { map: textures.hide } : {};
 
-  const body = add(root, mesh(new THREE.SphereGeometry(0.86, 9, 7), 0x6d9a3c, hide), 0, 1.05, -0.15);
+  const body = add(root, mesh(new THREE.SphereGeometry(0.86, 7, 6), 0x7eae48, hide), 0, 1.05, -0.15);
   body.scale.set(1.05, 0.92, 1.45);
   const belly = add(root, mesh(new THREE.SphereGeometry(0.58, 8, 6), 0xd8c878, bellyHide), 0, 0.82, 0.22);
   belly.scale.set(0.95, 0.75, 1.05);
 
   const neck = add(root, mesh(new THREE.CylinderGeometry(0.26, 0.36, 0.5, 8), 0x6d9a3c, hide), 0, 1.78, 0.62);
   neck.rotation.x = 0.55;
-  const head = add(root, mesh(new THREE.SphereGeometry(0.48, 9, 7), 0x7eaa46, hide), 0, 2.22, 1.05);
+  const head = add(root, mesh(new THREE.SphereGeometry(0.48, 7, 6), 0x8fbc52, hide), 0, 2.22, 1.05);
   head.scale.set(1.1, 0.95, 1.12);
   const snout = add(root, mesh(new THREE.SphereGeometry(0.32, 8, 6), 0x8fb852, hide), 0, 2.02, 1.48);
   snout.scale.set(1.15, 0.72, 1.2);
@@ -426,11 +435,11 @@ export function createRipto(textures) {
   const hide = textures?.hide ? { map: textures.hide } : {};
   const capeMap = textures?.cape ? { map: textures.cape, side: THREE.DoubleSide } : { side: THREE.DoubleSide };
 
-  const body = add(root, mesh(new THREE.SphereGeometry(0.3, 8, 6), 0xe08a32, hide), 0, 0.46, 0);
+  const body = add(root, mesh(new THREE.SphereGeometry(0.3, 7, 5), 0xe89840, hide), 0, 0.46, 0);
   body.scale.set(1.18, 0.92, 0.95);
   add(root, mesh(new THREE.SphereGeometry(0.22, 10, 8), 0xf0c070), 0, 0.38, 0.16).scale.set(0.95, 0.68, 0.72);
 
-  const head = add(root, mesh(new THREE.SphereGeometry(0.3, 8, 6), 0xe89840, hide), 0, 0.9, 0.08);
+  const head = add(root, mesh(new THREE.SphereGeometry(0.3, 7, 5), 0xf0a24c, hide), 0, 0.9, 0.08);
   head.scale.set(1.22, 0.98, 1.02);
   const snout = add(root, mesh(new THREE.SphereGeometry(0.17, 10, 8), 0xf0c070), 0, 0.8, 0.3);
   snout.scale.set(1.2, 0.68, 0.95);
@@ -580,11 +589,11 @@ export function createTree(textures) {
   const trunk = add(g, mesh(new THREE.CylinderGeometry(0.14, 0.26, 1.45, 8), 0x8a5a32, bark), 0, 0.72, 0);
   trunk.rotation.z = 0.04;
   add(g, mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.5, 5), 0x7a4e2c, bark), 0.22, 1.15, 0.05).rotation.z = -0.8;
-  const crown = add(g, mesh(new THREE.SphereGeometry(0.78, 10, 8), 0x3aaa4a, leaf), 0, 1.72, 0);
+  const crown = add(g, mesh(new THREE.SphereGeometry(0.78, 7, 5), 0x3aaa4a, leaf), 0, 1.72, 0);
   crown.scale.set(1.12, 0.92, 1.05);
-  add(g, mesh(new THREE.SphereGeometry(0.5, 9, 7), 0x4ec45a, leaf), 0.34, 1.95, 0.1);
-  add(g, mesh(new THREE.SphereGeometry(0.46, 9, 7), 0x349644, leaf), -0.32, 1.88, -0.08);
-  add(g, mesh(new THREE.SphereGeometry(0.38, 8, 6), 0x45b852, leaf), 0.05, 2.18, -0.12);
+  add(g, mesh(new THREE.SphereGeometry(0.5, 6, 5), 0x4ec45a, leaf), 0.34, 1.95, 0.1);
+  add(g, mesh(new THREE.SphereGeometry(0.46, 6, 5), 0x349644, leaf), -0.32, 1.88, -0.08);
+  add(g, mesh(new THREE.SphereGeometry(0.38, 6, 5), 0x45b852, leaf), 0.05, 2.18, -0.12);
   return g;
 }
 

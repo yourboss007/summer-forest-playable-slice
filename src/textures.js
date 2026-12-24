@@ -6,6 +6,7 @@ function canvasTexture(draw, size = 64) {
   canvas.height = size;
   const ctx = canvas.getContext('2d');
   draw(ctx, size);
+  quantize(ctx, size);
   const texture = new THREE.CanvasTexture(canvas);
   texture.wrapS = THREE.RepeatWrapping;
   texture.wrapT = THREE.RepeatWrapping;
@@ -18,6 +19,17 @@ function canvasTexture(draw, size = 64) {
   return texture;
 }
 
+function quantize(ctx, size) {
+  const image = ctx.getImageData(0, 0, size, size);
+  const data = image.data;
+  for (let i = 0; i < data.length; i += 4) {
+    data[i] = Math.round(data[i] / 8) * 8;
+    data[i + 1] = Math.round(data[i + 1] / 8) * 8;
+    data[i + 2] = Math.round(data[i + 2] / 8) * 8;
+  }
+  ctx.putImageData(image, 0, 0);
+}
+
 function noise(ctx, size, alpha, count) {
   for (let i = 0; i < count; i++) {
     const shade = 70 + Math.floor(Math.random() * 140);
@@ -28,32 +40,16 @@ function noise(ctx, size, alpha, count) {
 
 export function makeTextures() {
   const grass = canvasTexture((ctx, size) => {
-    ctx.fillStyle = '#5aaa4c';
+    ctx.fillStyle = '#4e9a46';
     ctx.fillRect(0, 0, size, size);
-    for (let i = 0; i < 140; i++) {
-      ctx.fillStyle = i % 3 === 0 ? '#3d9446' : i % 3 === 1 ? '#67c46a' : '#5bb85c';
-      ctx.beginPath();
-      ctx.ellipse(
-        Math.random() * size,
-        Math.random() * size,
-        5 + Math.random() * 12,
-        2 + Math.random() * 5,
-        Math.random() * Math.PI,
-        0,
-        Math.PI * 2
-      );
-      ctx.fill();
+    for (let y = 0; y < size; y += 4) {
+      for (let x = 0; x < size; x += 4) {
+        const n = (x * 13 + y * 7) % 5;
+        ctx.fillStyle = n === 0 ? '#3d7e3a' : n === 1 ? '#5aaa4c' : n === 2 ? '#468c40' : '#589e48';
+        ctx.fillRect(x, y, 4, 4);
+      }
     }
-    for (let i = 0; i < 40; i++) {
-      ctx.strokeStyle = i % 2 ? 'rgba(40, 110, 48, 0.35)' : 'rgba(120, 190, 90, 0.28)';
-      ctx.beginPath();
-      const x = Math.random() * size;
-      const y = Math.random() * size;
-      ctx.moveTo(x, y);
-      ctx.lineTo(x + 2, y - 6 - Math.random() * 5);
-      ctx.stroke();
-    }
-    noise(ctx, size, 0.1, 260);
+    noise(ctx, size, 0.08, 80);
   }, 64);
   grass.repeat.set(18, 18);
 
@@ -91,28 +87,17 @@ export function makeTextures() {
   path.repeat.set(3, 8);
 
   const water = canvasTexture((ctx, size) => {
-    const gradient = ctx.createLinearGradient(0, 0, size, size);
-    gradient.addColorStop(0, '#3eafd0');
-    gradient.addColorStop(0.45, '#7ad8ee');
-    gradient.addColorStop(1, '#2f97bc');
-    ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, size, size);
-    ctx.strokeStyle = 'rgba(255,255,255,0.32)';
-    ctx.lineWidth = 2;
-    for (let y = 6; y < size; y += 12) {
-      ctx.beginPath();
-      for (let x = 0; x <= size; x += 6) {
-        const yy = y + Math.sin((x + y) * 0.14) * 3.2;
-        if (x === 0) ctx.moveTo(x, yy);
-        else ctx.lineTo(x, yy);
-      }
-      ctx.stroke();
+    const bands = ['#2f8fb0', '#3eafd0', '#5ec4dc', '#3eafd0'];
+    for (let y = 0; y < size; y += 4) {
+      ctx.fillStyle = bands[(y / 4) % bands.length];
+      ctx.fillRect(0, y, size, 4);
     }
-    ctx.fillStyle = 'rgba(255,255,255,0.12)';
-    for (let i = 0; i < 18; i++) {
-      ctx.beginPath();
-      ctx.ellipse(Math.random() * size, Math.random() * size, 10, 3, 0.4, 0, Math.PI * 2);
-      ctx.fill();
+    ctx.fillStyle = '#d8f6ff';
+    for (let y = 6; y < size; y += 12) {
+      for (let x = 0; x < size; x += 8) {
+        const yy = y + ((x + y) % 16 < 8 ? 0 : 2);
+        ctx.fillRect(x, yy, 4, 2);
+      }
     }
   }, 64);
   water.repeat.set(2, 8);
@@ -172,7 +157,7 @@ export function makeTextures() {
   });
 
   const gulpHide = canvasTexture((ctx, size) => {
-    ctx.fillStyle = '#6d9a3c';
+    ctx.fillStyle = '#7eae48';
     ctx.fillRect(0, 0, size, size);
     for (let i = 0; i < 50; i++) {
       ctx.fillStyle = i % 2 ? '#587c30' : '#86b04c';
@@ -213,12 +198,12 @@ export function makeTextures() {
   belly.repeat.set(1, 2);
 
   const wing = canvasTexture((ctx, size) => {
-    const gradient = ctx.createLinearGradient(0, 0, size, size);
-    gradient.addColorStop(0, '#ffd0a0');
-    gradient.addColorStop(0.5, '#ffb070');
-    gradient.addColorStop(1, '#f08a48');
-    ctx.fillStyle = gradient;
+    ctx.fillStyle = '#ffb070';
     ctx.fillRect(0, 0, size, size);
+    ctx.fillStyle = '#ffd0a0';
+    ctx.fillRect(0, 0, size, 18);
+    ctx.fillStyle = '#f08a48';
+    ctx.fillRect(0, size - 18, size, 18);
     ctx.strokeStyle = 'rgba(160, 70, 30, 0.28)';
     for (let i = 0; i < 8; i++) {
       ctx.beginPath();
