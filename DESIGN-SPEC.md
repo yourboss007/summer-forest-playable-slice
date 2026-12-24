@@ -6,6 +6,20 @@
 
 **Scope:** Summer Forest 3D Playable Slice. This document locks the agreed look of Ripto, Gulp, the homeland, and Spyro, and the agreed sound of the homeworld. Game code is unchanged by this document.
 
+---
+
+## Design mandate
+
+**The game must stay faithful to the original PlayStation *Spyro: Year of the Dragon* homeworld aesthetic and feel.**
+
+This is the primary guiding principle. Every other decision in this spec serves it: Ripto and Gulp, the world elements, Spyro's look, and the music.
+
+The environments, character proportions, color palettes, and overall presentation should evoke the original PlayStation 1 homeworlds the caller is nostalgic for. A later build is on-spec only when play feels like those homeworlds: the land, the characters' proportions, the colors, and the way the scene is presented.
+
+The homeworlds this mandate points at are the original *Year of the Dragon* PlayStation homeworlds: **Sunrise Spring**, **Midday Gardens**, **Evening Lake**, and **Midnight Mountain**.
+
+If a later choice about Ripto, the world, Spyro, or the music would pull the game away from that homeworld feel, that choice loses. The more specific notes below still apply, and they are read in service of this mandate.
+
 **Sources used:**
 
 - `docs/realm-structure-document.md` (Draft 2.1)
@@ -13,6 +27,7 @@
 - `docs/ps1-spyro-craft-details.md`
 - The current playable build: `src/models.js`, `src/world.js`, `src/audio.js`, `src/ps1.js`, and `summer-forest-slice-1.html`
 - The caller's direction on this slice: the villain is the agreed Ripto design (spoken earlier as "Riptor"), the world should match the Summer Forest shapes already written down, Spyro should look like the original Spyro character, and the music should be a soft ambient homeworld loop closer to piano and real instruments
+- The caller's design mandate: stay faithful to the original PlayStation *Spyro: Year of the Dragon* homeworld aesthetic and feel, including environments, character proportions, color palettes, and overall presentation
 
 **What this project does not currently contain:** no approved sketches, paintings, model sheets, or reference screenshots of Ripto, Gulp, Spyro, or the homeland. The only pictures in the workspace are screenshots of the current placeholder build, plus a simple favicon. Until reference art is added, the written notes below are the lock.
 
@@ -22,6 +37,8 @@
 
 ## How to use this spec
 
+Read the design mandate first. Sections 1 through 5 serve that mandate.
+
 Sections 1 through 4 each have two parts:
 
 1. **Agreed direction** — what the next build must match.
@@ -29,11 +46,13 @@ Sections 1 through 4 each have two parts:
 
 Section 6 lists the decisions the caller still needs to make before art and audio production.
 
-A later build is on-spec only when the agreed direction is visible and audible in play, including with the PS1 retro toggle off. Turning retro mode off does not fix the placeholders.
+A later build is on-spec only when the design mandate is visible and audible in play, and when the agreed direction in each section is visible and audible too, including with the PS1 retro toggle off. Turning retro mode off does not fix the placeholders.
 
 ---
 
 ## 1. Ripto and Gulp
+
+Ripto and Gulp serve the design mandate. Their proportions, colors, and presentation should feel at home in an original PlayStation *Year of the Dragon* homeworld: readable, rounded, and cartoon-safe, with the same nostalgic homeworld presence as the land around them.
 
 ### Agreed direction
 
@@ -81,6 +100,8 @@ The current standalone build has **no Ripto model and no Gulp model**.
 ---
 
 ## 2. World and environment
+
+The world serves the design mandate. Summer Forest's stream, steps, ivy arch, castle, sky, and floating islands stay required, and they must be built so the homeland evokes an original PlayStation *Year of the Dragon* homeworld: the environment shapes, the color palette, and the overall presentation.
 
 ### Agreed direction
 
@@ -154,6 +175,8 @@ The current build uses the Summer Forest names and a rough path from stream to s
 
 ## 3. Spyro
 
+Spyro serves the design mandate. His proportions, colors, and presentation should match the original PlayStation homeworld feel the caller is nostalgic for, including the *Year of the Dragon* homeworlds. He must read as the original Spyro character in that world.
+
 ### Agreed direction
 
 **Who he is**
@@ -205,6 +228,8 @@ The current Spyro is a cluster of untextured primitives with solid colors.
 
 ## 4. Audio
 
+The music serves the design mandate. The homeworld loop should support the same nostalgic PlayStation homeworld feel as the picture: soft, ambient, and closer to piano and real instruments, so the sound belongs with an original *Year of the Dragon* homeworld.
+
 ### Agreed direction
 
 **Homeworld music**
@@ -254,14 +279,15 @@ The current build has **no music files and no sound files**. Everything is synth
 
 ## 5. Shared art and presentation rules
 
-These apply to Ripto, Gulp, Spyro, and the homeland together.
+These apply to Ripto, Gulp, Spyro, and the homeland together. They serve the design mandate.
 
 **Agreed**
 
+- Faithfulness to the original PlayStation *Year of the Dragon* homeworld aesthetic and feel is the primary rule. Environments, character proportions, color palettes, and overall presentation evoke those homeworlds.
 - Late-1990s PlayStation Spyro feel: full 3D movement, readable landmarks, and charming low-poly forms.
 - Smooth, rounded shading. Soft pastel light. Warm stone and greens in thawed Summer Forest.
 - Villains and ice stay cartoon-safe for a 3-year-old.
-- The optional PS1 retro toggle may remain as a flavor mode. The default clean view must already match this spec.
+- The optional PS1 retro toggle may remain as a flavor mode. The default clean view must already match this spec, including the homeworld mandate.
 
 **Not this**
 
@@ -299,10 +325,15 @@ These are not locked. The next art or audio pass should wait on the answers that
 14. **File format for the slice.** Looping audio files inside the standalone HTML, or a small folder of audio beside it. The current single-file HTML has no audio files at all.
 15. **Sound effects.** Keep simple synthesized effects for now, or replace gems, portals, crystal breaks, and Zoe's zap with recorded or designed effects in the same pass as the music.
 
+### Homeworld mandate
+
+16. **Which Year of the Dragon homeworld is the closest feel.** The mandate locks the original PlayStation *Year of the Dragon* homeworld aesthetic. Still open: whether Sunrise Spring, Midday Gardens, Evening Lake, Midnight Mountain, or a blend of those four is the closest match for this Summer Forest slice.
+17. **Summer Forest layout and Year of the Dragon feel.** Earlier notes lock Summer Forest from *Spyro 2*: stream, steps, ivy arch, castle, and pastel sky. The new mandate locks *Year of the Dragon* homeworld aesthetic and feel. Confirm that Summer Forest stays the place, presented with that *Year of the Dragon* homeworld feel.
+
 ### Sign-off
 
-16. **Reference pack.** Please add or point to any sketches, pictures, or screenshots that were treated as approved. This spec currently has written notes only.
-17. **Default picture.** Confirm that the normal play view, with retro mode off, is the view that must match this spec.
+18. **Reference pack.** Please add or point to any sketches, pictures, or screenshots that were treated as approved. This spec currently has written notes only. PlayStation screenshots of the *Year of the Dragon* homeworlds would lock the mandate to pictures, not only to memory.
+19. **Default picture.** Confirm that the normal play view, with retro mode off, is the view that must match this spec.
 
 ---
 
@@ -310,6 +341,7 @@ These are not locked. The next art or audio pass should wait on the answers that
 
 **Locked by the existing notes and this request**
 
+- Primary mandate: the game stays faithful to the original PlayStation *Spyro: Year of the Dragon* homeworld aesthetic and feel. Environments, character proportions, color palettes, and overall presentation evoke those homeworlds. Ripto, the world, Spyro, and the music all serve this.
 - Villain name: Ripto. Short, toad-like, cartoon-grumpy, cape and scepter, with Gulp beside him. Funny, never scary.
 - Homeland: Summer Forest stream, worn steps, ivy arch, courtyard, castle, pastel peach-pink-to-blue sky, distant hills and floating islands, moat and waterfall, readable frost.
 - Player character: the original Spyro look, a recognizable dragon, not a purple ball.
@@ -318,12 +350,14 @@ These are not locked. The next art or audio pass should wait on the answers that
 
 **Still needs the caller's input**
 
+- Which *Year of the Dragon* homeworld, or blend of homeworlds, is the closest feel for this slice.
+- Confirmation that Summer Forest stays the place, presented with that *Year of the Dragon* homeworld feel.
 - Exact colors and reference art for Ripto, Gulp, and Spyro.
 - Texture style and how closely models follow the original PlayStation sculpts.
 - Whether this slice must rebuild the full castle, moat, and waterfall before other work.
 - Homeland collectible counts, if the realm-draft proposals are no longer wanted.
 - Music source, piano-versus-fuller arrangement, and how audio is packed into the standalone game.
-- Any sketches or pictures that should override the written notes.
+- Any sketches or pictures that should override the written notes, including PlayStation screenshots of the *Year of the Dragon* homeworlds.
 
 **Out of scope for this document**
 
