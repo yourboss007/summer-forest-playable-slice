@@ -1,0 +1,180 @@
+import * as THREE from 'three';
+
+const ditherChunk = `
+  float bayer4(vec2 p) {
+    int x = int(mod(p.x, 4.0));
+    int y = int(mod(p.y, 4.0));
+    int i = x + y * 4;
+    float m[16];
+    m[0]=0.0; m[1]=8.0; m[2]=2.0; m[3]=10.0;
+    m[4]=12.0; m[5]=4.0; m[6]=14.0; m[7]=6.0;
+    m[8]=3.0; m[9]=11.0; m[10]=1.0; m[11]=9.0;
+    m[12]=15.0; m[13]=7.0; m[14]=13.0; m[15]=5.0;
+    float v = 0.0;
+    for (int k = 0; k < 16; k++) { if (k == i) v = m[k]; }
+    return v / 16.0;
+  }
+`;
+
+export function createRenderer(canvas) {
+  const renderer = new THREE.WebGLRenderer({
+    canvas,
+    antialias: false,
+    alpha: false,
+    powerPreference: 'high-performance',
+    preserveDrawingBuffer: true,
+  });
+  renderer.setPixelRatio(1);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.shadowMap.enabled = false;
+  renderer.setClearColor(0x8ec8ff, 1);
+  return renderer;
+}
+
+export function applyPs1Material(material, enabled) {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uJitter = { value: enabled ? 1 : 0 };
+    shader.uniforms.uSnap = { value: 96.0 };
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+         uniform float uJitter;
+         uniform float uSnap;`
+      )
+      .replace(
+        '#include <project_vertex>',
+        `#include <project_vertex>
+         if (uJitter > 0.5) {
+           vec4 snapped = gl_Position;
+           snapped.xyz /= snapped.w;
+           snapped.xy = floor(snapped.xy * uSnap) / uSnap;
+           snapped.xyz *= snapped.w;
+           gl_Position = snapped;
+         }`
+      );
+    material.userData.shader = shader;
+  };
+  material.customProgramCacheKey = () => (enabled ? 'ps1-on' : 'ps1-off');
+  material.needsUpdate = true;
+}
+
+export function setMaterialJitter(root, enabled) {
+  root.traverse((obj) => {
+    if (!obj.isMesh) return;
+    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+    mats.forEach((mat) => {
+      if (mat && mat.userData.shader) {
+        mat.userData.shader.uniforms.uJitter.value = enabled ? 1 : 0;
+      }
+    });
+  });
+}
+
+export class Ps1Pipeline {
+  constructor(renderer) {
+    this.renderer = renderer;
+    this.enabled = true;
+    this.lowRes = true;
+    this.target = new THREE.WebGLRenderTarget(480, 270, {
+      minFilter: THREE.NearestFilter,
+      magFilter: THREE.NearestFilter,
+      depthBuffer: true,
+    });
+    this.quadScene = new THREE.Scene();
+    this.quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    this.quadMat = new THREE.ShaderMaterial({
+      uniforms: {
+        tDiffuse: { value: this.target.texture },
+        uDither: { value: 1 },
+        uResolution: { value: new THREE.Vector2(480, 270) },
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = vec4(position.xy, 0.0, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform sampler2D tDiffuse;
+        uniform float uDither;
+        uniform vec2 uResolution;
+        varying vec2 vUv;
+        ${ditherChunk}
+        void main() {
+          vec3 color = texture2D(tDiffuse, vUv).rgb;
+          if (uDither > 0.5) {
+            float d = bayer4(vUv * uResolution) - 0.5;
+            color += d * 0.045;
+            color = floor(color * 24.0 + 0.5) / 24.0;
+          }
+          gl_FragColor = vec4(color, 1.0);
+        }
+      `,
+      depthTest: false,
+      depthWrite: false,
+    });
+    const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.quadMat);
+    this.quadScene.add(quad);
+  }
+
+  setSize(width, height) {
+    this.width = width;
+    this.height = height;
+    this.renderer.setSize(width, height, false);
+    const rw = this.lowRes ? 480 : width;
+    const rh = this.lowRes ? Math.round(480 * (height / width)) : height;
+    this.target.setSize(rw, rh);
+    this.quadMat.uniforms.uResolution.value.set(rw, rh);
+  }
+
+  setRetro(enabled) {
+    this.enabled = enabled;
+    this.lowRes = enabled;
+    this.quadMat.uniforms.uDither.value = enabled ? 1 : 0;
+    if (this.width) this.setSize(this.width, this.height);
+  }
+
+  render(scene, camera) {
+    if (this.enabled) {
+      this.renderer.setRenderTarget(this.target);
+      this.renderer.render(scene, camera);
+      this.renderer.setRenderTarget(null);
+      this.renderer.render(this.quadScene, this.quadCam);
+    } else {
+      this.renderer.setRenderTarget(null);
+      this.renderer.render(scene, camera);
+    }
+  }
+}
+
+export function makeSkyMaterial() {
+  return new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    uniforms: {
+      uWarm: { value: 1 },
+    },
+    vertexShader: `
+      varying vec3 vPos;
+      void main() {
+        vPos = position;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform float uWarm;
+      varying vec3 vPos;
+      void main() {
+        float h = normalize(vPos).y;
+        vec3 peach = mix(vec3(0.78, 0.86, 0.96), vec3(1.00, 0.70, 0.52), uWarm);
+        vec3 pink  = mix(vec3(0.70, 0.80, 0.94), vec3(0.98, 0.62, 0.72), uWarm);
+        vec3 blue  = mix(vec3(0.58, 0.74, 0.92), vec3(0.38, 0.70, 0.98), uWarm);
+        vec3 col = mix(peach, pink, smoothstep(-0.12, 0.18, h));
+        col = mix(col, blue, smoothstep(0.12, 0.72, h));
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `,
+  });
+}

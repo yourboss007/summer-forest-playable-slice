@@ -1,0 +1,594 @@
+import * as THREE from 'three';
+import {
+  PALETTE,
+  mesh,
+  mat,
+  createTree,
+  createFlower,
+  createPortal,
+  createCrystalDragon,
+  createPedestal,
+  createBasket,
+  createChest,
+  createEgg,
+  createThief,
+  createBrazier,
+  createGem,
+  createZoe,
+  createButterfly,
+  createDragonNpc,
+} from './models.js';
+import { makeSkyMaterial } from './ps1.js';
+
+export const GEM_COLORS = {
+  red: { color: 0xff3b4a, value: 1 },
+  green: { color: 0x3dff6a, value: 2 },
+  blue: { color: 0x3aa0ff, value: 5 },
+  yellow: { color: 0xffe14a, value: 10 },
+  magenta: { color: 0xff4ad2, value: 25 },
+};
+
+function groundHeight(x, z) {
+  // Arrival basin and stream flats.
+  let y = 0;
+  // Worn stone steps climbing toward the archway.
+  if (z < 24 && z > 13 && Math.abs(x) < 7) {
+    const t = (24 - z) / 11;
+    y = Math.max(y, t * 2.25);
+  }
+  // Courtyard plateau.
+  if (z <= 13.2 && z >= -12 && Math.abs(x) < 14) y = Math.max(y, 2.25);
+  // Keep stairs.
+  if (z < -12 && z > -20 && Math.abs(x) < 5) {
+    const t = (-12 - z) / 8;
+    y = Math.max(y, 2.25 + t * 2.4);
+  }
+  if (z <= -20 && z >= -28 && Math.abs(x) < 8) y = Math.max(y, 4.65);
+  // Ivy tower platforms.
+  const tx = x - 26;
+  const tz = z + 6;
+  const td = Math.hypot(tx, tz);
+  if (td < 3.4) {
+    if (td < 1.5) y = Math.max(y, 6.4);
+    else if (td < 2.3) y = Math.max(y, 4.2);
+    else y = Math.max(y, 2.1);
+  }
+  // Keep balcony for the glide alcove.
+  if (z < -26 && z > -31 && Math.abs(x) < 6) y = Math.max(y, 4.65);
+  // Glide alcove island.
+  if (Math.hypot(x + 2, z + 36) < 3.4) y = Math.max(y, 4.85);
+  // Preview chambers sit far east.
+  if (x > 170) y = 0;
+  return y;
+}
+
+function inBounds(x, z) {
+  if (x > 170) return Math.abs(x - 200) < 18 && Math.abs(z) < 18;
+  return Math.hypot(x, z * 0.85) < 62 && z < 58 && z > -52;
+}
+
+export function createWorld(scene) {
+  const root = new THREE.Group();
+  scene.add(root);
+
+  const skyMat = makeSkyMaterial();
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(180, 20, 14), skyMat);
+  scene.add(sky);
+
+  const hemi = new THREE.HemisphereLight(0xffe6c8, 0x5a8a48, 1.2);
+  const sun = new THREE.DirectionalLight(0xfff1d0, 1.35);
+  sun.position.set(18, 28, 12);
+  scene.add(hemi, sun);
+  scene.fog = new THREE.Fog(0xf3c8b4, 42, 120);
+
+  addTerrain(root);
+  addStream(root);
+  addStepsAndArch(root);
+  addCourtyard(root);
+  addCastle(root);
+  addGardens(root);
+  addFrost(root);
+  addDistant(root);
+  addPreviewChambers(root);
+
+  const gems = [];
+  const baskets = [];
+  const chests = [];
+  const dragons = [];
+  const portals = [];
+  const braziers = [];
+  const frostPatches = [];
+  const butterflies = [];
+
+  const addGem = (x, z, kind, yOff = 0.45) => {
+    const spec = GEM_COLORS[kind];
+    const gem = createGem(spec.color, spec.value >= 10 ? 1.15 : 1);
+    const y = groundHeight(x, z) + yOff;
+    gem.position.set(x, y, z);
+    gem.userData = { kind, value: spec.value, taken: false, baseY: y };
+    root.add(gem);
+    gems.push(gem);
+  };
+
+  // Arrival and stream trail.
+  const arrival = [
+    [0, 50, 'red'], [1.4, 48, 'red'], [-1.3, 47, 'green'], [0.4, 45, 'red'],
+    [2.2, 43, 'blue'], [-2, 42, 'red'], [0, 40, 'green'], [1.6, 38, 'red'],
+    [-1.5, 36, 'yellow'], [0.2, 34, 'red'], [2, 32, 'green'], [-2.1, 30, 'blue'],
+    [0, 28, 'red'], [1.2, 26, 'green'],
+  ];
+  arrival.forEach(([x, z, k]) => addGem(x, z, k));
+
+  // Behind-start gems.
+  addGem(0, 54.5, 'magenta');
+  addGem(-3.2, 52, 'blue');
+  addGem(3.4, 52.2, 'green');
+
+  // Courtyard gems.
+  [[-6, 8, 'red'], [6, 8, 'red'], [-8, 3, 'green'], [8, 3, 'blue'], [-4, -2, 'yellow'], [4, -2, 'green'], [0, -6, 'blue']].forEach(
+    ([x, z, k]) => addGem(x, z, k, 0.5)
+  );
+
+  // Garden rings.
+  [[-16, 10, 'green'], [-20, 4, 'blue'], [-14, -4, 'red'], [16, 10, 'green'], [20, 4, 'yellow'], [14, -4, 'red'],
+    [-10, 18, 'red'], [10, 18, 'green'], [-18, 20, 'blue'], [18, 22, 'red'], [0, 16, 'yellow']].forEach(
+    ([x, z, k]) => addGem(x, z, k)
+  );
+
+  // Outer wall gems.
+  [[-22, -18, 'blue'], [22, -18, 'green'], [-8, -24, 'red'], [8, -24, 'yellow'], [0, -30, 'magenta'], [-26, -8, 'red'], [26, -10, 'blue']].forEach(
+    ([x, z, k]) => addGem(x, z, k)
+  );
+
+  // Secret stash behind cracked wall — 50 gems.
+  const stash = [
+    [16.6, 2.2, 'yellow'], [17.4, 1.4, 'yellow'], [16.8, 3.0, 'magenta'], [17.8, 2.4, 'blue'],
+  ];
+  stash.forEach(([x, z, k]) => addGem(x, z, k, 0.55));
+
+  // Tower gems.
+  addGem(26, -6, 'yellow', 6.9);
+  addGem(25.2, -5.2, 'blue', 4.7);
+  addGem(27.1, -6.8, 'green', 2.6);
+
+  // Glide alcove gems.
+  addGem(-2, -36, 'magenta', 5.4);
+  addGem(-1, -35.2, 'yellow', 5.4);
+  addGem(-3.1, -36.6, 'blue', 5.4);
+
+  // Baskets and chests.
+  const basketSpots = [[-5, 36], [5, 33], [-9, 12], [9, 14], [-12, -8], [11, -10], [3, 20]];
+  basketSpots.forEach(([x, z], i) => {
+    const b = createBasket();
+    b.position.set(x, groundHeight(x, z), z);
+    b.userData = { broken: false, loot: i % 2 === 0 ? 'blue' : 'green' };
+    root.add(b);
+    baskets.push(b);
+  });
+  const chestSpots = [[-7, 4, false], [7, -1, true], [-20, -14, true]];
+  chestSpots.forEach(([x, z, armored]) => {
+    const c = createChest(armored);
+    c.position.set(x, groundHeight(x, z), z);
+    c.userData = { broken: false, armored, loot: armored ? 'magenta' : 'yellow' };
+    root.add(c);
+    chests.push(c);
+  });
+
+  // Dragons.
+  const dragonDefs = [
+    {
+      name: 'Nestor',
+      x: 0,
+      z: 6.2,
+      color: 0x6ad06a,
+      line: 'Thank you for releasing me, Spyro. Ripto\'s frost has trapped the dragons. The Gem Vault waits in the courtyard — keep your horns sharp!',
+    },
+    {
+      name: 'Delbin',
+      x: 12.5,
+      z: 16.5,
+      color: 0x5ab0e0,
+      line: 'Keep your horns on, Spyro. You have much to learn first. Charge the cracked courtyard wall if you hear gems humming behind stone.',
+    },
+    {
+      name: 'Tomas',
+      x: -18,
+      z: -20,
+      color: 0xe0a050,
+      line: 'Hey, Spyro, press the jump button twice to glide. And, and don\'t be afraid.',
+    },
+  ];
+  dragonDefs.forEach((d) => {
+    const crystal = createCrystalDragon(d.color);
+    const y = groundHeight(d.x, d.z);
+    crystal.position.set(d.x, y, d.z);
+    crystal.userData = { ...crystal.userData, ...d, freed: false, y };
+    root.add(crystal);
+    const pedestal = createPedestal();
+    pedestal.position.set(d.x, y, d.z);
+    pedestal.visible = false;
+    root.add(pedestal);
+    dragons.push({ crystal, pedestal, ...d, freed: false });
+  });
+
+  // Portals.
+  const portalDefs = [
+    { id: 'glimmer', name: 'Glimmer', x: -18, z: 6, skyColor: 0x66e0ff, locked: false, yaw: Math.PI / 2 },
+    { id: 'idol', name: 'Idol Springs', x: 18, z: 6, skyColor: 0x7dff9a, locked: false, yaw: -Math.PI / 2 },
+    { id: 'speedway', name: 'Ocean Speedway', x: -16, z: 24, skyColor: 0x4ab0ff, locked: false, yaw: 0.4 },
+    { id: 'hurricos', name: 'Hurricos', x: -24, z: -16, skyColor: 0x88a0c8, locked: true, yaw: 0.8 },
+    { id: 'colossus', name: 'Colossus', x: 24, z: -16, skyColor: 0xd0e8ff, locked: true, yaw: -0.8 },
+    { id: 'sunny', name: 'Sunny Beach', x: 0, z: -34, skyColor: 0xffd27a, locked: true, yaw: Math.PI },
+    { id: 'arena', name: "Ripto's Arena", x: 0, z: -26.5, skyColor: 0xc8e8ff, locked: true, yaw: Math.PI, y: 4.65 },
+  ];
+  portalDefs.forEach((p) => {
+    const portal = createPortal(0xffe08a, p.skyColor, p.locked);
+    const y = p.y ?? groundHeight(p.x, p.z);
+    portal.position.set(p.x, y, p.z);
+    portal.rotation.y = p.yaw;
+    portal.userData = { ...portal.userData, ...p, y };
+    root.add(portal);
+    portals.push(portal);
+    const sign = makeLabel(p.name, p.locked);
+    sign.position.set(p.x, y + 3.15, p.z);
+    root.add(sign);
+    portal.userData.sign = sign;
+  });
+
+  // Braziers and frost patches.
+  [[-4, 10], [4, 10], [-10, -6], [10, -6]].forEach(([x, z]) => {
+    const b = createBrazier();
+    b.position.set(x, groundHeight(x, z), z);
+    b.userData.lit = false;
+    root.add(b);
+    braziers.push(b);
+  });
+  [[-20, -22], [20, -22], [0, -38], [-28, -4]].forEach(([x, z]) => {
+    const patch = mesh(new THREE.CircleGeometry(2.2, 10), PALETTE.frost, { transparent: true, opacity: 0.7 });
+    patch.rotation.x = -Math.PI / 2;
+    patch.position.set(x, groundHeight(x, z) + 0.04, z);
+    patch.userData = { melted: false };
+    root.add(patch);
+    frostPatches.push(patch);
+  });
+
+  // Egg thief on ivy tower.
+  const thief = createThief();
+  thief.position.set(26, 6.4, -6);
+  thief.userData = { caught: false, home: new THREE.Vector3(26, 6.4, -6), t: 0 };
+  root.add(thief);
+
+  const secretEgg = createEgg();
+  secretEgg.position.set(-2, 5.3, -36);
+  secretEgg.visible = true;
+  secretEgg.userData = { taken: false, id: 'alcove' };
+  root.add(secretEgg);
+
+  const zoe = createZoe();
+  zoe.visible = false;
+  root.add(zoe);
+
+  [[-3, 44], [4, 29], [-11, 8], [13, 2], [-6, -14]].forEach(([x, z], i) => {
+    const fly = createButterfly(i % 2 ? 0x66aaff : 0xff88cc);
+    fly.position.set(x, groundHeight(x, z) + 1.1, z);
+    fly.userData = { ...fly.userData, taken: false, base: fly.position.clone(), t: i };
+    root.add(fly);
+    butterflies.push(fly);
+  });
+
+  // Cracked wall.
+  const cracked = mesh(new THREE.BoxGeometry(0.5, 2.4, 3.2), 0xb7a48a);
+  cracked.position.set(14.2, 2.25 + 1.2, 2.2);
+  cracked.userData = { broken: false };
+  root.add(cracked);
+  const crackHint = mesh(new THREE.BoxGeometry(0.08, 1.4, 0.08), 0x6a5a48);
+  crackHint.position.set(13.92, 3.3, 2.2);
+  crackHint.rotation.z = 0.4;
+  root.add(crackHint);
+
+  const gemTotal = gems.reduce((s, g) => s + g.userData.value, 0)
+    + baskets.reduce((s, b) => s + GEM_COLORS[b.userData.loot].value, 0)
+    + chests.reduce((s, c) => s + GEM_COLORS[c.userData.loot].value, 0);
+
+  return {
+    root,
+    sky,
+    skyMat,
+    gems,
+    baskets,
+    chests,
+    dragons,
+    portals,
+    braziers,
+    frostPatches,
+    butterflies,
+    thief,
+    secretEgg,
+    zoe,
+    cracked,
+    crackHint,
+    gemTotal,
+    groundHeight,
+    inBounds,
+    frostMeshes: root.userData.frostMeshes || [],
+  };
+}
+
+function addTerrain(root) {
+  const grass = mesh(new THREE.CircleGeometry(64, 28), PALETTE.grass);
+  grass.rotation.x = -Math.PI / 2;
+  root.add(grass);
+  const inner = mesh(new THREE.CircleGeometry(22, 20), 0x4dcc66);
+  inner.rotation.x = -Math.PI / 2;
+  inner.position.y = 0.02;
+  root.add(inner);
+
+  const court = mesh(new THREE.CylinderGeometry(13.5, 14.2, 2.25, 20), 0xb9a888);
+  court.position.set(0, 1.12, 0.4);
+  root.add(court);
+  const courtTop = mesh(new THREE.CircleGeometry(13.4, 20), 0xd8c7a6);
+  courtTop.rotation.x = -Math.PI / 2;
+  courtTop.position.set(0, 2.26, 0.4);
+  root.add(courtTop);
+  for (let i = 0; i < 18; i++) {
+    const tile = mesh(new THREE.BoxGeometry(1.5, 0.04, 1.5), i % 2 ? 0xcbb892 : 0xe0d0b0);
+    const a = (i / 18) * Math.PI * 2;
+    tile.position.set(Math.cos(a) * 7.5, 2.29, 0.4 + Math.sin(a) * 7.5);
+    tile.rotation.y = a;
+    root.add(tile);
+  }
+}
+
+function addStream(root) {
+  const water = mesh(new THREE.PlaneGeometry(3.2, 34, 8, 16), PALETTE.water, {
+    transparent: true,
+    opacity: 0.82,
+  });
+  water.rotation.x = -Math.PI / 2;
+  water.position.set(0, 0.06, 38);
+  water.userData.water = true;
+  root.add(water);
+  root.userData.water = water;
+
+  for (let i = 0; i < 8; i++) {
+    const rock = mesh(new THREE.SphereGeometry(0.28 + (i % 3) * 0.08, 6, 5), PALETTE.stoneDark);
+    rock.position.set((i % 2 ? 1.8 : -1.8), 0.12, 50 - i * 3.4);
+    rock.scale.y = 0.6;
+    root.add(rock);
+  }
+}
+
+function addStepsAndArch(root) {
+  for (let i = 0; i < 8; i++) {
+    const step = mesh(new THREE.BoxGeometry(8.5 - i * 0.15, 0.28, 1.35), i % 2 ? PALETTE.stone : PALETTE.stoneDark);
+    const z = 23.2 - i * 1.25;
+    const y = 0.14 + i * 0.28;
+    step.position.set(0, y, z);
+    root.add(step);
+  }
+
+  const left = mesh(new THREE.CylinderGeometry(0.7, 0.85, 4.6, 8), PALETTE.stone);
+  const right = mesh(new THREE.CylinderGeometry(0.7, 0.85, 4.6, 8), PALETTE.stone);
+  left.position.set(-4.2, 4.5, 13.1);
+  right.position.set(4.2, 4.5, 13.1);
+  root.add(left, right);
+  const top = mesh(new THREE.TorusGeometry(4.2, 0.55, 6, 12, Math.PI), PALETTE.stoneDark);
+  top.position.set(0, 6.55, 13.1);
+  top.rotation.z = Math.PI;
+  root.add(top);
+  for (let i = 0; i < 10; i++) {
+    const ivy = mesh(new THREE.SphereGeometry(0.28, 6, 5), PALETTE.ivy);
+    ivy.position.set(-4.6 + (i % 5) * 2.2, 5.4 + Math.floor(i / 5) * 0.7, 13.7);
+    root.add(ivy);
+  }
+}
+
+function addCourtyard(root) {
+  const vault = mesh(new THREE.CylinderGeometry(0.9, 1.1, 0.7, 8), 0xe8d090);
+  vault.position.set(0, 2.6, -1.5);
+  root.add(vault);
+  const vaultGem = mesh(new THREE.OctahedronGeometry(0.38, 0), 0xffe08a, { emissive: 0xaa8020, emissiveIntensity: 0.4 });
+  vaultGem.position.set(0, 3.2, -1.5);
+  root.add(vaultGem);
+  root.userData.vaultGem = vaultGem;
+
+  const fountain = mesh(new THREE.CylinderGeometry(1.6, 1.8, 0.4, 10), PALETTE.stone);
+  fountain.position.set(-8.5, 2.45, 1);
+  root.add(fountain);
+  const pool = mesh(new THREE.CircleGeometry(1.3, 10), PALETTE.water, { transparent: true, opacity: 0.8 });
+  pool.rotation.x = -Math.PI / 2;
+  pool.position.set(-8.5, 2.68, 1);
+  root.add(pool);
+
+  [[-10, 8], [10, 8], [-11, -6], [11, -6]].forEach(([x, z]) => {
+    const pillar = mesh(new THREE.CylinderGeometry(0.4, 0.48, 2.6, 7), PALETTE.stone);
+    pillar.position.set(x, 3.55, z);
+    root.add(pillar);
+  });
+}
+
+function addCastle(root) {
+  const keep = mesh(new THREE.CylinderGeometry(5.4, 6.1, 8.2, 10), PALETTE.stone);
+  keep.position.set(0, 6.3, -16.4);
+  root.add(keep);
+  const roof = mesh(new THREE.ConeGeometry(6.8, 3.6, 8), 0xc45a78);
+  roof.position.set(0, 12.1, -16.4);
+  root.add(roof);
+  [[-5.6, -14.2], [5.6, -14.2]].forEach(([x, z]) => {
+    const turret = mesh(new THREE.CylinderGeometry(1.3, 1.5, 7.2, 8), PALETTE.stoneDark);
+    turret.position.set(x, 5.8, z);
+    root.add(turret);
+    const cap = mesh(new THREE.ConeGeometry(1.7, 1.6, 7), 0xc45a78);
+    cap.position.set(x, 10.1, z);
+    root.add(cap);
+  });
+  const door = mesh(new THREE.BoxGeometry(2.2, 3.2, 0.3), 0x6a4a32);
+  door.position.set(0, 3.9, -11.9);
+  root.add(door);
+
+  for (let i = 0; i < 6; i++) {
+    const step = mesh(new THREE.BoxGeometry(5.2, 0.3, 1.1), PALETTE.stoneDark);
+    step.position.set(0, 2.4 + i * 0.4, -12.4 - i * 1.15);
+    root.add(step);
+  }
+
+  // Outer walls and towers.
+  const wallN = mesh(new THREE.BoxGeometry(48, 3.2, 1.4), PALETTE.stoneDark);
+  wallN.position.set(0, 1.6, -30);
+  root.add(wallN);
+  [[-28, -8], [28, -8], [-26, 18], [26, 18]].forEach(([x, z]) => {
+    const tower = mesh(new THREE.CylinderGeometry(2.1, 2.4, 6.5, 8), PALETTE.stone);
+    tower.position.set(x, 3.25, z);
+    root.add(tower);
+    const cap = mesh(new THREE.ConeGeometry(2.6, 1.8, 7), 0x8a4a6a);
+    cap.position.set(x, 7.3, z);
+    root.add(cap);
+  });
+
+  // Ivy tower climb.
+  const ivyTower = mesh(new THREE.CylinderGeometry(1.5, 1.8, 7.2, 8), PALETTE.stone);
+  ivyTower.position.set(26, 3.6, -6);
+  root.add(ivyTower);
+  [[26, 2.1, -4.4], [27.4, 4.2, -6], [26, 6.4, -6]].forEach(([x, y, z], i) => {
+    const ledge = mesh(new THREE.CylinderGeometry(1.3 - i * 0.1, 1.3 - i * 0.1, 0.28, 8), PALETTE.stoneDark);
+    ledge.position.set(x, y, z);
+    root.add(ledge);
+  });
+  for (let i = 0; i < 12; i++) {
+    const ivy = mesh(new THREE.SphereGeometry(0.26, 6, 5), PALETTE.ivy);
+    ivy.position.set(24.6 + (i % 3) * 0.5, 1.2 + i * 0.5, -4.6);
+    root.add(ivy);
+  }
+
+  // Glide alcove.
+  const alcove = mesh(new THREE.CylinderGeometry(3.1, 3.3, 0.5, 8), PALETTE.stone);
+  alcove.position.set(-2, 4.6, -36);
+  root.add(alcove);
+  const alcoveGemHint = mesh(new THREE.OctahedronGeometry(0.2, 0), 0xff4ad2, { emissive: 0xaa2080 });
+  alcoveGemHint.position.set(-2, 5.8, -36);
+  root.add(alcoveGemHint);
+
+  const whirl = new THREE.Group();
+  whirl.position.set(0, 5.1, -28.5);
+  for (let i = 0; i < 10; i++) {
+    const spark = mesh(new THREE.SphereGeometry(0.12, 5, 4), 0x9ad8ff, { transparent: true, opacity: 0.8, emissive: 0x66aaff });
+    spark.position.set(Math.cos(i) * 0.7, i * 0.28, Math.sin(i) * 0.7);
+    whirl.add(spark);
+  }
+  whirl.userData.whirl = true;
+  root.add(whirl);
+  root.userData.whirl = whirl;
+}
+
+function addGardens(root) {
+  const spots = [
+    [-12, 28], [12, 30], [-22, 12], [22, 14], [-14, -2], [15, 0], [-8, 20], [9, 22],
+    [-30, 4], [30, 2], [-18, 32], [16, 34], [-6, -22], [7, -22],
+  ];
+  spots.forEach(([x, z], i) => {
+    const tree = createTree();
+    tree.position.set(x, groundHeight(x, z), z);
+    tree.scale.setScalar(0.9 + (i % 3) * 0.12);
+    root.add(tree);
+  });
+  const flowerColors = [0xff6a9a, 0xffe14a, 0xff9a3c, 0xc48aff, 0xfff0a0];
+  for (let i = 0; i < 36; i++) {
+    const x = Math.sin(i * 2.1) * (10 + (i % 7) * 3);
+    const z = 8 + Math.cos(i * 1.7) * 18;
+    if (Math.abs(x) < 4 && z > 24) continue;
+    const f = createFlower(flowerColors[i % flowerColors.length]);
+    f.position.set(x, groundHeight(x, z), z);
+    root.add(f);
+  }
+}
+
+function addFrost(root) {
+  const frostMeshes = [];
+  const rim = mesh(new THREE.RingGeometry(40, 62, 24), PALETTE.frost, { transparent: true, opacity: 0.55, side: THREE.DoubleSide });
+  rim.rotation.x = -Math.PI / 2;
+  rim.position.y = 0.05;
+  root.add(rim);
+  frostMeshes.push(rim);
+
+  for (let i = 0; i < 18; i++) {
+    const a = (i / 18) * Math.PI * 2;
+    const r = 44 + (i % 3) * 4;
+    const ice = mesh(new THREE.ConeGeometry(0.35, 1.4 + (i % 4) * 0.3, 5), 0xe8f7ff, { transparent: true, opacity: 0.8 });
+    ice.position.set(Math.cos(a) * r, 0.7, Math.sin(a) * r);
+    root.add(ice);
+    frostMeshes.push(ice);
+  }
+  root.userData.frostMeshes = frostMeshes;
+}
+
+function addDistant(root) {
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2;
+    const hill = mesh(new THREE.SphereGeometry(10 + (i % 3) * 3, 7, 5), i % 2 ? 0x7aa0c8 : 0x8ab0a0);
+    hill.position.set(Math.cos(a) * 90, -2, Math.sin(a) * 90);
+    hill.scale.y = 0.35;
+    root.add(hill);
+  }
+  [[-40, -70], [36, -74], [0, -82], [-58, 20], [60, 16]].forEach(([x, z], i) => {
+    const spire = mesh(new THREE.ConeGeometry(2.2, 10 + i, 5), 0xb8a0c8);
+    spire.position.set(x, 4, z);
+    root.add(spire);
+    const base = mesh(new THREE.CylinderGeometry(2.4, 3, 4, 6), 0xa090b8);
+    base.position.set(x, 1, z);
+    root.add(base);
+  });
+  for (let i = 0; i < 6; i++) {
+    const cloud = mesh(new THREE.SphereGeometry(3.5, 7, 5), 0xfff4ea, { transparent: true, opacity: 0.7 });
+    cloud.position.set(-30 + i * 12, 18 + (i % 2) * 3, -50 - (i % 3) * 6);
+    cloud.scale.set(1.8, 0.55, 1);
+    root.add(cloud);
+  }
+}
+
+function addPreviewChambers(root) {
+  const chamber = mesh(new THREE.CircleGeometry(16, 16), 0x4ec8d8);
+  chamber.rotation.x = -Math.PI / 2;
+  chamber.position.set(200, 0.01, 0);
+  root.add(chamber);
+  const cave = mesh(new THREE.SphereGeometry(15, 12, 8), 0x7ad8ea, { side: THREE.BackSide });
+  cave.position.set(200, 3, 0);
+  root.add(cave);
+  const caveLight = new THREE.PointLight(0xa8f0ff, 2.2, 28);
+  caveLight.position.set(200, 6, 0);
+  root.add(caveLight);
+  for (let i = 0; i < 10; i++) {
+    const crystal = mesh(new THREE.OctahedronGeometry(0.7, 0), 0x66e0ff, { emissive: 0x33ccee, emissiveIntensity: 0.7 });
+    crystal.position.set(200 + Math.cos(i) * 6.2, 0.8, Math.sin(i) * 6.2);
+    root.add(crystal);
+  }
+}
+
+function makeLabel(text, locked) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 64;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = locked ? 'rgba(180, 220, 240, 0.85)' : 'rgba(255, 230, 150, 0.92)';
+  ctx.fillRect(8, 8, 240, 48);
+  ctx.fillStyle = '#2a1848';
+  ctx.font = 'bold 22px Trebuchet MS';
+  ctx.textAlign = 'center';
+  ctx.fillText(locked ? `${text} ❄` : text, 128, 40);
+  const tex = new THREE.CanvasTexture(canvas);
+  const matSprite = new THREE.SpriteMaterial({ map: tex, transparent: true });
+  const sprite = new THREE.Sprite(matSprite);
+  sprite.scale.set(3.4, 0.85, 1);
+  return sprite;
+}
+
+export function spawnLootGem(world, x, y, z, kind) {
+  const spec = GEM_COLORS[kind];
+  const gem = createGem(spec.color);
+  gem.position.set(x, y + 0.5, z);
+  gem.userData = { kind, value: spec.value, taken: false, baseY: y + 0.5 };
+  world.root.add(gem);
+  world.gems.push(gem);
+  return gem;
+}
+
+export { groundHeight, inBounds };
